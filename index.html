@@ -2,7 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- interactive-widget: sem isto o teclado do Android não encolhe o viewport,
+     ele só desliza por cima — as alturas em dvh continuam valendo a tela
+     inteira e o campo focado acaba embaixo do teclado. -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Nosso Álbum</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -301,11 +304,21 @@ body{
   .modal{border-radius:14px;padding:18px}
   .modal-actions .btn{padding:9px 16px}
 
-  /* Com o teclado aberto, um card centralizado fica cortado no topo. */
+  /* O card se centraliza por `margin:auto`, não por `align-items:center`.
+     Num container rolável, `center` corta o topo do conteúdo que não cabe
+     (o excesso sai para cima e fica inalcançável) — era por isso que aqui
+     estava `flex-start`, que por sua vez grudava o card no alto numa tela
+     alta. `margin:auto` centraliza quando sobra espaço e cede quando o
+     teclado encolhe a tela, sem cortar nada. */
+  /* `inset:0` num elemento fixo se ancora no viewport de LAYOUT, que no
+     Android é a tela com a barra de endereço já recolhida. Com a barra à
+     vista o container fica mais alto que o visível e o card centralizado
+     aparece abaixo do centro. `height:100dvh` acompanha o que se vê. */
+  .gate,.scrim{height:100dvh}
   .gate{align-items:flex-start;overflow-y:auto;
         padding:max(20px,calc(env(safe-area-inset-top,0px) + 12px)) 16px
                 calc(20px + env(safe-area-inset-bottom,0px))}
-  .gate-card{padding:22px 20px}
+  .gate-card{margin:auto;padding:22px 20px}
   #gate-submit{padding:13px}
 }
 </style>
