@@ -22,6 +22,9 @@
   --serif: 'Lora', Georgia, 'Times New Roman', serif;
   --sans: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --scale: 1;
+  /* Quantas páginas cabem na tela: 2 é a lombada inteira, 1 é o modo do
+     celular. Quem manda é o script (SOLO) — aqui fica só o padrão. */
+  --pages: 2;
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box}
@@ -63,7 +66,7 @@ body{
 .stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 8px}
 .viewport{
   position:relative;
-  width:calc(940px * var(--scale));
+  width:calc(470px * var(--pages) * var(--scale));
   height:calc(620px * var(--scale));
   perspective:calc(2600px * var(--scale));
   perspective-origin:50% 42%;
@@ -260,6 +263,51 @@ body{
   box-shadow:0 8px 24px oklch(30% 0.05 40 / .35);opacity:0;pointer-events:none;transition:all .25s;max-width:90vw;text-align:center;
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ─────────── celular ───────────
+   O corte em 700px é o MESMO usado pelo script para ligar o modo de página
+   única (constante SOLO_MQ). Mexeu num, mexa no outro — senão a folha é
+   dimensionada para meia tela enquanto a câmera ainda enquadra a lombada. */
+@media (max-width:700px){
+  /* 100dvh acompanha a barra de endereço do navegador ao recolher; com
+     100% o rodapé ficava escondido atrás dela no iOS. */
+  html,body{height:100dvh}
+
+  .topbar{padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px;gap:8px}
+  .brand-label{display:none}          /* o título já está na capa */
+  .tools{gap:6px}
+  .btn{font-size:12.5px;padding:6px 11px}
+  .sync{font-size:11px}
+
+  .stage{padding:0}
+
+  /* Fora das laterais: no modo de página única a folha ocupa a largura
+     inteira, e embaixo o polegar alcança sem cobrir a foto. */
+  .arrow{
+    position:fixed;top:auto;transform:none;
+    bottom:calc(8px + env(safe-area-inset-bottom,0px));
+    width:42px;height:42px;font-size:20px;
+  }
+  .arrow:hover{transform:none}
+  .arrow.prev{left:12px}
+  .arrow.next{right:12px}
+
+  .footer{padding:8px 62px calc(10px + env(safe-area-inset-bottom,0px));gap:7px}
+  .hint{font-size:11px}
+  .dots{max-width:100%;gap:6px}
+
+  /* Abaixo de 16px o iOS dá zoom ao focar o campo e não desfaz depois. */
+  .field input,.field textarea,.gate-card input{font-size:16px}
+  .modal{border-radius:14px;padding:18px}
+  .modal-actions .btn{padding:9px 16px}
+
+  /* Com o teclado aberto, um card centralizado fica cortado no topo. */
+  .gate{align-items:flex-start;overflow-y:auto;
+        padding:max(20px,calc(env(safe-area-inset-top,0px) + 12px)) 16px
+                calc(20px + env(safe-area-inset-bottom,0px))}
+  .gate-card{padding:22px 20px}
+  #gate-submit{padding:13px}
+}
 </style>
 </head>
 <body>
@@ -267,7 +315,7 @@ body{
 <div class="boot" id="boot">abrindo o álbum…</div>
 
 <header class="topbar">
-  <div class="brand"><span class="heart"></span><span>Nosso Álbum</span></div>
+  <div class="brand"><span class="heart"></span><span class="brand-label">Nosso Álbum</span></div>
   <div class="tools">
     <div class="sync" id="sync" hidden><span class="led"></span><span id="sync-txt">sincronizado</span></div>
     <button class="btn" id="btn-add">+ Página</button>
@@ -311,7 +359,7 @@ body{
 
 <footer class="footer">
   <div class="dots" id="dots"></div>
-  <div class="hint">arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para editar</div>
+  <div class="hint" id="hint">arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para editar</div>
 </footer>
 
 <!-- editor de foto -->
@@ -601,6 +649,27 @@ let drag = null;                     // arraste em curso
 let queue = [];                      // folhas enfileiradas (navegação por bolinhas)
 const sheetEls = [];
 
+/* ── modo de página única (celular) ──
+   Na tela do celular a lombada inteira não cabe: cada página viraria um
+   selo de ~85px. Então mostramos UMA face por vez, e a câmera se desloca
+   entre as duas metades do livro.
+
+   `half` diz qual metade está em foco: 0 = a frente da folha `flipped`
+   (metade direita), 1 = o verso da folha `flipped - 1` (metade esquerda).
+   Juntos eles endereçam uma face: k = 2*flipped - half, que percorre
+   `faces` na ordem de leitura.
+
+   `cam` é o mesmo valor, porém contínuo, para a câmera poder acompanhar a
+   folha durante a virada em vez de saltar no fim. */
+const SOLO_MQ = '(max-width:700px)';   // idêntico ao @media lá em cima
+let SOLO = false;
+let half = 0;
+let cam = 0;
+let pan = null;                      // deslize entre as metades (sem virar folha)
+// A metade só troca quando a folha assenta: trocar no início faria a bolinha
+// ativa apontar para a face errada durante toda a animação.
+let pendingHalf = null;
+
 const newPage = () => ({ slots: Array.from({length: SLOTS_PER_PAGE}, () => ({ photo: null, caption: '', date: '' })) });
 
 /* ═══════════════ montagem do livro ═══════════════
@@ -720,7 +789,7 @@ function render() {
   // acertar a folha em vez da moldura, o navegador resolvia o click no
   // ancestral comum e `.closest('.slot')` devolvia null — nenhum clique
   // abria nada. Um arraste de verdade já é neutralizado por suppressClickUntil.
-  const busy = !!anim || queue.length > 0;
+  const busy = !!anim || !!pan || queue.length > 0;
   for (let i = 0; i < sheets; i++) {
     const a = angles[i], p = Math.abs(a) / 180, el = sheetEls[i];
     el.style.transform = `rotateY(${a}deg)`;
@@ -733,9 +802,13 @@ function render() {
     el.faces[1].style.pointerEvents = (!busy && i === flipped - 1) ? 'auto' : 'none';
   }
 
-  // Livro fechado fica centralizado na metade visível; aberto, centralizado no todo.
+  // No celular a viewport tem a largura de UMA página, e o livro desliza
+  // por trás dela: cam 0 encosta a metade direita, cam 1 a esquerda.
+  // No desktop, o livro fechado se centraliza na metade visível e o aberto
+  // no todo.
   let shift = 0;
-  if (pos < 1) shift = -PAGE_W/2 * (1 - pos);
+  if (SOLO) shift = -PAGE_W * (1 - cam);
+  else if (pos < 1) shift = -PAGE_W/2 * (1 - pos);
   else if (pos > sheets - 1) shift = PAGE_W/2 * (pos - (sheets - 1));
   $('#book').style.transform = `scale(var(--scale)) translateX(${shift}px)`;
   $('#base-l').style.opacity = clamp(pos * 2, 0, 1);
@@ -743,16 +816,27 @@ function render() {
 }
 
 function tick() {
+  const now = performance.now();
   if (anim) {
-    const p = clamp((performance.now() - anim.t0) / anim.dur, 0, 1);
-    angles[anim.i] = anim.from + (anim.to - anim.from) * easeInOut(p);
+    const i = anim.i;
+    const p = clamp((now - anim.t0) / anim.dur, 0, 1);
+    angles[i] = anim.from + (anim.to - anim.from) * easeInOut(p);
+    // A folha que gira leva a câmera junto: virar para frente termina com o
+    // verso à esquerda (cam 1), voltar termina com a frente à direita (cam 0)
+    // — exatamente o que |ângulo|/180 já descreve.
+    if (SOLO) cam = Math.abs(angles[i]) / 180;
     if (p >= 1) {
-      angles[anim.i] = anim.to;
-      flipped = anim.to <= -90 ? anim.i + 1 : anim.i;
+      angles[i] = anim.to;
+      flipped = anim.to <= -90 ? i + 1 : i;
+      if (pendingHalf !== null) { half = pendingHalf; pendingHalf = null; }
       anim = null;
       if (queue.length) startFlip(queue.shift());
       else { updateNav(); saveLocalPos(); }
     }
+  } else if (pan) {
+    const p = clamp((now - pan.t0) / pan.dur, 0, 1);
+    cam = pan.from + (pan.to - pan.from) * easeInOut(p);
+    if (p >= 1) { pan = null; cam = half; updateNav(); saveLocalPos(); }
   }
   render();
   requestAnimationFrame(tick);
@@ -766,14 +850,65 @@ function startFlip(dir) {
 }
 
 function turn(dir) {
-  if (anim || drag) return;
+  if (anim || pan || drag) return;
+  if (SOLO) return turnSolo(dir);
   if (dir > 0 && flipped >= sheets) return;
   if (dir < 0 && flipped <= 0) return;
   startFlip(dir);
 }
 
+/* Um passo no celular é meia virada. Saindo da frente de uma folha (half 0),
+   avançar vira a folha e para no verso dela; saindo do verso, avançar é só
+   deslizar para a frente da folha seguinte, que já está de pé ao lado. */
+function turnSolo(dir) {
+  if (dir > 0) {
+    // (folha, frente) só existe enquanto houver folha à direita: depois da
+    // contracapa não há metade nenhuma. O botão já fica cinza aqui, mas o
+    // teclado e o deslize chegam sem passar por ele.
+    if (half === 1) { if (flipped < sheets) setHalf(0); return; }
+    if (flipped >= sheets) return;
+    pendingHalf = 1;
+    startFlip(1);
+  } else {
+    if (half === 0) { if (flipped > 0) setHalf(1); return; }
+    if (flipped <= 0) return;
+    pendingHalf = 0;
+    startFlip(-1);
+  }
+}
+
+function setHalf(h) {
+  pan = { from: cam, to: h, t0: performance.now(), dur: 300 };
+  half = h;
+  updateNav();
+}
+
+// Índice da face em foco dentro de `faces`, na ordem de leitura.
+const faceIndex = () => 2 * flipped - half;
+
+/* Nem toda combinação de flipped/half endereça uma face: antes da capa e
+   depois da contracapa não há nada. Reancorar aqui evita que uma troca de
+   modo, um giro de tela ou uma página removida deixem a câmera no vazio. */
+function normalizeHalf() {
+  if (!SOLO || flipped <= 0) half = 0;
+  else if (flipped >= sheets) half = 1;
+  if (!anim && !pan) cam = half;
+}
+
+// No celular a bolinha salta direto: encadear meia dúzia de viradas numa
+// tela pequena embrulha o estômago sem informar nada.
+function jumpToFace(k) {
+  if (anim || pan || drag) return;
+  flipped = k % 2 ? (k + 1) / 2 : k / 2;
+  half = k % 2 ? 1 : 0;
+  cam = half;
+  angles = Array.from({ length: sheets }, (_, i) => i < flipped ? -180 : 0);
+  updateNav();
+  saveLocalPos();
+}
+
 function goTo(target) {
-  if (anim || drag || target === flipped) return;
+  if (anim || pan || drag || target === flipped) return;
   const dir = target > flipped ? 1 : -1;
   queue = Array(Math.abs(target - flipped)).fill(dir);
   startFlip(queue.shift());
@@ -781,8 +916,15 @@ function goTo(target) {
 
 /* ═══════════════ arraste ═══════════════ */
 $('#viewport').addEventListener('pointerdown', e => {
-  if (anim || queue.length) return;
+  if (anim || pan || queue.length) return;
   if (e.button !== undefined && e.button !== 0) return;
+  // No celular metade dos passos é um deslize entre as metades, não uma
+  // virada — não há um ângulo único para o dedo comandar. Então o gesto
+  // vira deslize com limiar, e a animação toca depois de soltar.
+  if (SOLO) {
+    drag = { solo: true, x0: e.clientX, y0: e.clientY, dx: 0, moved: false, pid: e.pointerId };
+    return;
+  }
   const rect = $('#book').getBoundingClientRect();
   const forward = e.clientX > rect.left + rect.width / 2;
   const i = forward ? flipped : flipped - 1;
@@ -798,6 +940,8 @@ window.addEventListener('pointermove', e => {
     drag.moved = true;
     $('#viewport').setPointerCapture(drag.pid);
   }
+  drag.dx = dx;
+  if (drag.solo) return;
   const span = PAGE_W * currentScale();
   drag.prog = clamp((drag.forward ? -dx : dx) / span, 0, 1);
   angles[drag.i] = drag.forward ? -180 * drag.prog : -180 + 180 * drag.prog;
@@ -808,13 +952,17 @@ function endDrag() {
   const d = drag; drag = null;
   if (!d.moved) return;
   try { $('#viewport').releasePointerCapture(d.pid); } catch (err) {}
-  const complete = d.prog > 0.32;
-  const to = d.forward ? (complete ? -180 : 0) : (complete ? 0 : -180);
-  anim = { i: d.i, from: angles[d.i], to, t0: performance.now(), dur: FLIP_MS * (1 - d.prog * 0.55) };
   // Soltar o dedo depois de arrastar dispara um click — uma janela curta o
   // ignora, para o gesto não abrir o editor da foto por baixo. (Um listener
   // `once` não serviria: se o click não vier, ele engoliria o clique seguinte.)
   suppressClickUntil = performance.now() + 350;
+  if (d.solo) {
+    if (Math.abs(d.dx) > 40) turn(d.dx < 0 ? 1 : -1);
+    return;
+  }
+  const complete = d.prog > 0.32;
+  const to = d.forward ? (complete ? -180 : 0) : (complete ? 0 : -180);
+  anim = { i: d.i, from: angles[d.i], to, t0: performance.now(), dur: FLIP_MS * (1 - d.prog * 0.55) };
 }
 let suppressClickUntil = 0;
 window.addEventListener('pointerup', endDrag);
@@ -823,21 +971,34 @@ window.addEventListener('pointercancel', endDrag);
 const currentScale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scale')) || 1;
 
 /* ═══════════════ navegação ═══════════════ */
+// Uma bolinha por lombada no desktop; uma por face no celular, já que lá
+// cada face é uma parada da navegação.
 function renderDots() {
   const box = $('#dots');
   box.innerHTML = '';
-  for (let i = 0; i <= sheets; i++) {
+  const n = SOLO ? faces.length : sheets + 1;
+  for (let i = 0; i < n; i++) {
     const b = document.createElement('button');
-    b.className = 'dot' + (i === flipped ? ' on' : '');
-    b.title = i === 0 ? 'Capa' : i === sheets ? 'Contracapa' : `Páginas ${i*2-1}–${i*2}`;
-    b.onclick = () => goTo(i);
+    b.className = 'dot';
+    if (SOLO) {
+      const f = faces[i];
+      b.title = f.t === 'cover' ? 'Capa' : f.t === 'backcover' ? 'Contracapa'
+              : f.t === 'blank' ? '· · ·' : `Página ${f.i + 1}`;
+      b.onclick = () => jumpToFace(i);
+    } else {
+      b.title = i === 0 ? 'Capa' : i === sheets ? 'Contracapa' : `Páginas ${i*2-1}–${i*2}`;
+      b.onclick = () => goTo(i);
+    }
     box.appendChild(b);
   }
+  updateNav();
 }
 function updateNav() {
-  $('#btn-prev').disabled = flipped <= 0 || !!anim;
-  $('#btn-next').disabled = flipped >= sheets || !!anim;
-  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === flipped));
+  const busy = !!anim || !!pan;
+  $('#btn-prev').disabled = busy || (SOLO ? flipped <= 0 && half === 0 : flipped <= 0);
+  $('#btn-next').disabled = busy || (SOLO ? flipped >= sheets && half === 1 : flipped >= sheets);
+  const on = SOLO ? faceIndex() : flipped;
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === on));
 }
 $('#btn-prev').onclick = () => turn(-1);
 $('#btn-next').onclick = () => turn(1);
@@ -848,14 +1009,32 @@ window.addEventListener('keydown', e => {
 });
 
 /* ═══════════════ ajuste de escala ═══════════════ */
+const HINT_DESKTOP = 'arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para editar';
+const HINT_SOLO    = 'deslize para virar · toque numa foto para editar';
+
 function fit() {
+  const solo = window.matchMedia(SOLO_MQ).matches;
+  if (solo !== SOLO) {
+    SOLO = solo;
+    normalizeHalf();
+    $('#hint').innerHTML = SOLO ? HINT_SOLO : HINT_DESKTOP;
+    renderDots();                        // a régua de bolinhas muda de unidade
+  } else {
+    normalizeHalf();
+  }
+  document.documentElement.style.setProperty('--pages', SOLO ? 1 : 2);
+
   const st = $('#stage');
-  const availW = st.clientWidth - 104;   // espaço das setas
+  // No desktop as setas ficam nas laterais e comem 104px; no celular elas
+  // desceram para o rodapé, então a folha pode usar a largura inteira.
+  const availW = st.clientWidth - (SOLO ? 10 : 104);
   const availH = st.clientHeight - 8;
-  const s = clamp(Math.min(availW / BOOK_W, availH / PAGE_H), 0.22, 1.25);
+  const s = clamp(Math.min(availW / (SOLO ? PAGE_W : BOOK_W), availH / PAGE_H), 0.22, SOLO ? 1.7 : 1.25);
   document.documentElement.style.setProperty('--scale', s);
 }
 window.addEventListener('resize', fit);
+// O giro da tela nem sempre dispara resize a tempo no iOS.
+window.addEventListener('orientationchange', () => setTimeout(fit, 120));
 
 /* ═══════════════ interações no livro ═══════════════ */
 $('#book').addEventListener('click', e => {
@@ -920,8 +1099,9 @@ $('#btn-add').onclick = () => {
   album.pages.push(newPage());
   rebuild();
   save();
-  const target = Math.min(sheets, Math.ceil((album.pages.length) / 2));
-  goTo(target);
+  // A face da página nova é sempre `pages.length` (a capa ocupa a face 0).
+  if (SOLO) jumpToFace(clamp(album.pages.length, 0, faces.length - 1));
+  else goTo(Math.min(sheets, Math.ceil(album.pages.length / 2)));
   toast('Página adicionada');
 };
 
@@ -933,8 +1113,8 @@ async function removePage(i) {
   album.pages.splice(i, 1);
   rebuild();                                  // recalcula `sheets` e limita `flipped`
   angles = Array.from({ length: sheets }, (_, k) => k < flipped ? -180 : 0);
+  normalizeHalf();
   renderDots();
-  updateNav();
   save();
   toast('Página removida');
 }
@@ -949,6 +1129,7 @@ $('#btn-clear').onclick = async () => {
   album.pages = Array.from({ length: 4 }, newPage);
   flipped = 0; angles = [];
   rebuild();
+  normalizeHalf();
   updateNav();
   save();
   toast('Álbum limpo');
@@ -1082,7 +1263,11 @@ function setSync(estado, msg) {
 
 // A página aberta é preferência de cada aparelho, não conteúdo do álbum:
 // fica só aqui, e virar página nunca gera escrita na nuvem.
-function saveLocalPos() { try { localStorage.setItem(LS_FLIPPED, String(flipped)); } catch (e) {} }
+// Guardado como "3" ou "3:1" — o sufixo é a metade em foco no celular.
+// Valores antigos, sem sufixo, continuam sendo lidos.
+function saveLocalPos() {
+  try { localStorage.setItem(LS_FLIPPED, half ? flipped + ':1' : String(flipped)); } catch (e) {}
+}
 
 function save() {
   saveLocalPos();
@@ -1195,6 +1380,7 @@ async function pullRemote() {
   rebuild();
   flipped = clamp(flipped, 0, sheets);
   angles = Array.from({ length: sheets }, (_, i) => i < flipped ? -180 : 0);
+  normalizeHalf();
   updateNav();
   toast('Álbum atualizado');
 }
@@ -1237,7 +1423,9 @@ async function hydratePhotos() {
   } else {
     album.pages = Array.from({ length: 4 }, newPage);
   }
-  flipped = parseInt(localStorage.getItem(LS_FLIPPED) || '0', 10) || 0;
+  const pos = String(localStorage.getItem(LS_FLIPPED) || '0').split(':');
+  flipped = parseInt(pos[0], 10) || 0;
+  half = pos[1] ? 1 : 0;
 
   await hydratePhotos();
 
