@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nosso Álbum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:        oklch(96.5% 0.014 75);
+  --bg-deep:   oklch(93% 0.02 65);
+  --paper:     oklch(99% 0.008 70);
+  --paper-2:   oklch(97.5% 0.012 68);
+  --ink:       oklch(42% 0.06 35);
+  --ink-soft:  oklch(55% 0.03 50);
+  --ink-faint: oklch(70% 0.02 55);
+  --accent:    oklch(58% 0.09 25);
+  --slot:      oklch(92% 0.028 45);
+  --slot-line: oklch(80% 0.04 40);
+  --serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --sans: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --scale: 1;
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box}
+/* O `hidden` do HTML vale por `display:none` na folha do navegador, que
+   qualquer `display:flex`/`block` de autor derrota. Sem isto, os botões
+   trocar/remover apareciam sem foto e o texto do drop-zone cobria a foto. */
+[hidden]{display:none !important}
+html,body{height:100%}
+body{
+  margin:0;background:radial-gradient(ellipse at 50% 0%, var(--bg) 0%, var(--bg-deep) 100%);
+  font-family:var(--sans);color:var(--ink);
+  display:flex;flex-direction:column;overflow:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* ─────────── chrome ─────────── */
+.topbar{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:12px 18px;
+}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--serif);font-size:16px;font-weight:600;color:var(--ink);letter-spacing:.01em}
+.brand .heart{width:11px;height:11px;background:var(--accent);border-radius:2px;transform:rotate(45deg);flex:0 0 auto}
+.tools{display:flex;gap:8px;align-items:center}
+.btn{
+  font-family:var(--sans);font-size:13px;font-weight:600;color:var(--ink);
+  background:oklch(99% 0.006 75);border:1px solid oklch(88% 0.02 55);
+  border-radius:99px;padding:7px 14px;cursor:pointer;
+  box-shadow:0 1px 3px oklch(45% 0.05 40 / .10);transition:background .18s,transform .18s,box-shadow .18s;
+}
+.btn:hover{background:oklch(97% 0.02 40);transform:translateY(-1px);box-shadow:0 3px 8px oklch(45% 0.05 40 / .16)}
+.btn:active{transform:translateY(0)}
+.btn.ghost{background:transparent;border-color:transparent;box-shadow:none;color:var(--ink-soft);font-weight:400}
+.btn.ghost:hover{background:oklch(94% 0.02 50);transform:none;box-shadow:none}
+.btn.primary{background:var(--accent);border-color:transparent;color:#fff}
+.btn.primary:hover{background:oklch(53% 0.10 25)}
+.btn.danger{color:oklch(50% 0.14 25)}
+
+/* ─────────── stage / book ─────────── */
+.stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 8px}
+.viewport{
+  position:relative;
+  width:calc(940px * var(--scale));
+  height:calc(620px * var(--scale));
+  perspective:calc(2600px * var(--scale));
+  perspective-origin:50% 42%;
+  touch-action:pan-y;
+}
+.book{
+  position:absolute;left:0;top:0;width:940px;height:620px;
+  transform-origin:0 0;transform-style:preserve-3d;
+  will-change:transform;
+}
+/* translateZ afasta as bases do plano das folhas: coplanares num contexto
+   preserve-3d, elas disputariam a ordem de pintura e piscariam. */
+.base{position:absolute;top:0;width:470px;height:620px;background:var(--paper-2);pointer-events:none;transform:translateZ(-1px)}
+.base.l{left:0;border-radius:12px 3px 3px 12px;
+  box-shadow:-2px 0 0 oklch(88% 0.02 55), -5px 0 0 oklch(92% 0.015 60), -8px 0 0 oklch(88% 0.02 55),
+             -26px 26px 54px oklch(38% 0.05 40 / .26)}
+.base.r{left:470px;border-radius:3px 12px 12px 3px;
+  box-shadow:2px 0 0 oklch(88% 0.02 55), 5px 0 0 oklch(92% 0.015 60), 8px 0 0 oklch(88% 0.02 55),
+             26px 26px 54px oklch(38% 0.05 40 / .26)}
+
+.sheet{
+  position:absolute;top:0;left:470px;width:470px;height:620px;
+  transform-origin:left center;transform-style:preserve-3d;will-change:transform;
+}
+.face{
+  position:absolute;inset:0;overflow:hidden;background:var(--paper);
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;flex-direction:column;
+}
+.face::after{content:'';position:absolute;inset:0;background-image:var(--noise);opacity:.035;mix-blend-mode:multiply;pointer-events:none}
+.face.front{border-radius:3px 12px 12px 3px;box-shadow:inset 0 0 0 1px oklch(80% 0.02 55 / .5)}
+.face.back{transform:rotateY(180deg);border-radius:12px 3px 3px 12px;box-shadow:inset 0 0 0 1px oklch(80% 0.02 55 / .5)}
+.gutter{position:absolute;top:0;bottom:0;width:64px;pointer-events:none}
+.face.front .gutter{left:0;background:linear-gradient(to right,oklch(55% 0.05 40 / .18),transparent)}
+.face.back  .gutter{right:0;background:linear-gradient(to left, oklch(55% 0.05 40 / .18),transparent)}
+.shine{position:absolute;inset:0;pointer-events:none;opacity:0;will-change:opacity}
+.face.front .shine{background:linear-gradient(to right,oklch(30% 0.04 40 / .60),oklch(30% 0.04 40 / 0) 68%)}
+.face.back  .shine{background:linear-gradient(to left, oklch(30% 0.04 40 / .60),oklch(30% 0.04 40 / 0) 68%)}
+
+/* ─────────── capa ─────────── */
+.cover{
+  background:
+    linear-gradient(152deg, oklch(46% 0.09 35) 0%, oklch(54% 0.11 32) 42%, oklch(41% 0.08 33) 100%);
+  color:oklch(95% 0.02 70);
+  align-items:center;justify-content:center;text-align:center;gap:16px;padding:56px 44px;
+}
+.cover::after{opacity:.10}
+.cover .rule{position:absolute;inset:20px;border:1px solid oklch(88% 0.05 70 / .32);border-radius:6px;pointer-events:none}
+.cover .rule::before{content:'';position:absolute;inset:6px;border:1px solid oklch(88% 0.05 70 / .16);border-radius:4px}
+.cover .diamond{width:14px;height:14px;background:oklch(85% 0.09 70);transform:rotate(45deg);border-radius:3px;box-shadow:0 0 18px oklch(85% 0.09 70 / .5)}
+.cover h1{
+  font-family:var(--serif);font-size:46px;font-weight:600;line-height:1.14;margin:0;
+  max-width:340px;color:oklch(96% 0.03 75);text-shadow:0 1px 2px oklch(25% 0.05 35 / .4);
+}
+.cover .sub{font-family:var(--sans);font-style:italic;font-size:16px;line-height:1.45;color:oklch(88% 0.03 70 / .88);max-width:290px}
+.cover .open-hint{
+  position:absolute;bottom:44px;left:0;right:0;font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+  color:oklch(88% 0.03 70 / .6);animation:pulse 2.6s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.cover .edit-cover{
+  position:absolute;top:26px;right:26px;width:30px;height:30px;border-radius:50%;
+  background:oklch(95% 0.02 70 / .16);border:1px solid oklch(95% 0.02 70 / .22);color:oklch(95% 0.02 70);
+  display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;opacity:.6;transition:opacity .2s;
+}
+.edit-cover:hover{opacity:1}
+.backcover{
+  background:linear-gradient(152deg, oklch(41% 0.08 33) 0%, oklch(50% 0.10 32) 60%, oklch(45% 0.09 35) 100%);
+  align-items:center;justify-content:center;gap:14px;color:oklch(88% 0.03 70 / .7);
+}
+.backcover .fim{font-family:var(--serif);font-style:italic;font-size:20px;letter-spacing:.14em}
+
+/* ─────────── página do álbum ─────────── */
+.paper{flex:1;display:flex;flex-direction:column;padding:34px 32px 12px;min-height:0;position:relative}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:20px 22px;min-height:0}
+.slot{display:flex;flex-direction:column;gap:6px;min-height:0;cursor:pointer;transition:transform .22s cubic-bezier(.34,1.4,.5,1)}
+.slot:hover{transform:translateY(-3px) scale(1.012)}
+.frame{
+  position:relative;flex:1;min-height:0;border-radius:6px;overflow:hidden;background:var(--slot);
+  box-shadow:0 4px 14px oklch(38% 0.05 40 / .20), 0 0 0 1px oklch(82% 0.03 45 / .6);
+  display:flex;align-items:center;justify-content:center;
+}
+.frame img{width:100%;height:100%;object-fit:cover;display:block}
+.frame .ph{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  color:oklch(58% 0.07 32);font-size:11px;line-height:1.35;text-align:center;padding:10px;
+}
+.frame .ph svg{opacity:.55}
+.frame.drop{outline:2px dashed var(--accent);outline-offset:-4px;background:oklch(94% 0.04 40)}
+.cap{
+  font-family:var(--sans);font-style:italic;font-size:13px;line-height:1.3;text-align:center;
+  color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.cap.empty{color:var(--ink-faint)}
+.dt{font-family:var(--serif);font-size:10.5px;letter-spacing:.07em;text-align:center;color:oklch(52% 0.05 35);text-transform:lowercase}
+.dt.empty{color:oklch(78% 0.02 55)}
+.pgnum{flex:0 0 auto;text-align:center;padding:10px 0 6px;font-family:var(--serif);font-size:11px;letter-spacing:.14em;color:var(--ink-faint)}
+.delpage{
+  position:absolute;top:8px;width:22px;height:22px;border-radius:50%;border:none;
+  background:transparent;color:oklch(72% 0.04 35);font-size:12px;line-height:1;cursor:pointer;
+  opacity:.55;transition:opacity .2s,background .2s,color .2s;display:flex;align-items:center;justify-content:center;
+}
+/* Sempre na borda EXTERNA da página: na face de trás (metade esquerda do
+   livro) o canto direito é a lombada. */
+.face.front .delpage{right:8px}
+.face.back  .delpage{left:8px}
+.delpage:hover{opacity:1;background:oklch(90% 0.05 25);color:oklch(50% 0.12 25)}
+.blank{align-items:center;justify-content:center;color:oklch(85% 0.015 55);font-family:var(--serif);font-size:13px;font-style:italic}
+
+/* ─────────── setas / dots ─────────── */
+.arrow{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:40;
+  width:46px;height:46px;border-radius:50%;border:1px solid oklch(88% 0.02 55);
+  background:oklch(99% 0.006 75);color:var(--ink);font-size:22px;line-height:1;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  box-shadow:0 3px 12px oklch(45% 0.05 40 / .18);transition:opacity .2s,transform .2s,background .2s;
+}
+.arrow:hover{background:oklch(97% 0.02 40);transform:translateY(-50%) scale(1.07)}
+.arrow[disabled]{opacity:.28;cursor:default;pointer-events:none}
+.arrow.prev{left:6px}
+.arrow.next{right:6px}
+.footer{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:9px;padding:10px 16px 16px}
+.dots{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:min(560px,92vw)}
+.dot{width:7px;height:7px;border-radius:50%;background:oklch(86% 0.02 50);border:none;padding:0;cursor:pointer;transition:all .22s}
+.dot:hover{background:oklch(75% 0.05 35)}
+.dot.on{width:9px;height:9px;background:var(--accent)}
+.hint{font-size:11.5px;color:var(--ink-faint);text-align:center;line-height:1.5}
+.hint kbd{font-family:var(--sans);background:oklch(94% 0.015 55);border-radius:4px;padding:1px 5px;font-size:10.5px}
+
+/* ─────────── modais ─────────── */
+.scrim{
+  position:fixed;inset:0;background:oklch(30% 0.03 40 / .46);backdrop-filter:blur(3px);
+  display:flex;align-items:center;justify-content:center;padding:16px;z-index:200;
+  opacity:0;pointer-events:none;transition:opacity .2s;
+}
+.scrim.on{opacity:1;pointer-events:auto}
+.modal{
+  width:min(440px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;
+  background:var(--paper);border-radius:16px;padding:22px;
+  box-shadow:0 24px 70px oklch(30% 0.05 40 / .38);
+  transform:translateY(10px) scale(.985);transition:transform .22s cubic-bezier(.3,1.2,.5,1);
+}
+.scrim.on .modal{transform:none}
+.modal h2{font-family:var(--serif);font-size:19px;font-weight:600;margin:0 0 16px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}
+.field label{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft)}
+.field input,.field textarea{
+  font-family:var(--sans);font-size:14.5px;color:var(--ink);
+  background:oklch(97.5% 0.008 70);border:1px solid oklch(88% 0.02 55);border-radius:9px;padding:9px 11px;width:100%;
+}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px oklch(58% 0.09 25 / .14)}
+.field textarea{resize:vertical;min-height:58px;font-style:italic}
+.row2{display:grid;grid-template-columns:1fr 148px;gap:11px}
+@media (max-width:420px){.row2{grid-template-columns:1fr}}
+.drop-zone{
+  position:relative;width:100%;aspect-ratio:4/3;border-radius:11px;overflow:hidden;margin-bottom:16px;
+  background:var(--slot);border:1.5px dashed oklch(80% 0.04 40);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .2s,background .2s;
+}
+.drop-zone:hover,.drop-zone.over{border-color:var(--accent);background:oklch(94% 0.04 40)}
+.drop-zone img{width:100%;height:100%;object-fit:contain;background:oklch(30% 0.02 40)}
+.drop-zone .dz-txt{display:flex;flex-direction:column;align-items:center;gap:8px;color:oklch(52% 0.07 32);font-size:13px;text-align:center;padding:16px}
+.dz-actions{position:absolute;bottom:8px;right:8px;display:flex;gap:6px}
+.dz-actions .btn{font-size:12px;padding:5px 11px;background:oklch(99% 0.006 75 / .94)}
+.modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+.modal p.msg{font-size:14px;line-height:1.55;color:var(--ink-soft);margin:0 0 18px}
+
+.boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:500;font-family:var(--serif);font-style:italic;color:var(--ink-soft);transition:opacity .35s}
+.boot.off{opacity:0;pointer-events:none}
+
+/* ─────────── login (só no modo nuvem) ─────────── */
+.gate{position:fixed;inset:0;z-index:450;display:flex;align-items:center;justify-content:center;padding:18px;
+  background:radial-gradient(ellipse at 50% 0%, var(--bg) 0%, var(--bg-deep) 100%)}
+.gate-card{width:min(370px,100%);background:var(--paper);border-radius:18px;padding:26px;
+  box-shadow:0 20px 60px oklch(35% 0.05 40 / .26)}
+.gate-card .diamond{width:13px;height:13px;background:var(--accent);transform:rotate(45deg);border-radius:3px;margin:2px auto 14px}
+.gate-card h2{font-family:var(--serif);font-size:22px;font-weight:600;text-align:center;margin:0 0 4px}
+.gate-card .lead{font-size:13px;font-style:italic;color:var(--ink-soft);text-align:center;margin:0 0 20px;line-height:1.5}
+.gate-err{font-size:12.5px;color:oklch(50% 0.14 25);background:oklch(95% 0.03 25);border-radius:8px;padding:8px 11px;margin-bottom:12px;line-height:1.45}
+.gate-alt{font-size:12.5px;color:var(--ink-soft);text-align:center;margin-top:14px}
+.gate-alt button{background:none;border:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:0;text-decoration:underline}
+#gate-submit{width:100%;justify-content:center;padding:11px;font-size:14.5px;margin-top:4px}
+
+/* ─────────── estado da sincronização ─────────── */
+.sync{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-faint);white-space:nowrap}
+.sync .led{width:6px;height:6px;border-radius:50%;background:oklch(72% 0.12 150);flex:0 0 auto}
+.sync.saving .led{background:oklch(78% 0.12 80);animation:blink 1s ease-in-out infinite}
+.sync.bad{color:oklch(52% 0.12 25)}
+.sync.bad .led{background:oklch(58% 0.16 25)}
+@keyframes blink{0%,100%{opacity:.35}50%{opacity:1}}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);z-index:300;
+  background:oklch(35% 0.04 35);color:oklch(96% 0.01 70);font-size:13px;padding:10px 16px;border-radius:99px;
+  box-shadow:0 8px 24px oklch(30% 0.05 40 / .35);opacity:0;pointer-events:none;transition:all .25s;max-width:90vw;text-align:center;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div class="boot" id="boot">abrindo o álbum…</div>
+
+<header class="topbar">
+  <div class="brand"><span class="heart"></span><span>Nosso Álbum</span></div>
+  <div class="tools">
+    <div class="sync" id="sync" hidden><span class="led"></span><span id="sync-txt">sincronizado</span></div>
+    <button class="btn" id="btn-add">+ Página</button>
+    <button class="btn ghost" id="btn-clear">limpar</button>
+    <button class="btn ghost" id="btn-logout" hidden>sair</button>
+  </div>
+</header>
+
+<div class="gate" id="gate" hidden>
+  <form class="gate-card" id="gate-form">
+    <div class="diamond"></div>
+    <h2 id="gate-title">Entrar no álbum</h2>
+    <p class="lead" id="gate-lead">use a mesma conta nos dois aparelhos para ver o mesmo álbum</p>
+    <div class="gate-err" id="gate-err" hidden></div>
+    <div class="field">
+      <label for="gate-email">E-mail</label>
+      <input type="email" id="gate-email" autocomplete="email" required>
+    </div>
+    <div class="field">
+      <label for="gate-pass">Senha</label>
+      <input type="password" id="gate-pass" autocomplete="current-password" required minlength="6">
+    </div>
+    <button class="btn primary" id="gate-submit" type="submit">entrar</button>
+    <div class="gate-alt">
+      <span id="gate-alt-txt">ainda não tem conta?</span>
+      <button type="button" id="gate-toggle">criar uma</button>
+    </div>
+  </form>
+</div>
+
+<div class="stage" id="stage">
+  <button class="arrow prev" id="btn-prev" aria-label="Página anterior">‹</button>
+  <div class="viewport" id="viewport">
+    <div class="book" id="book">
+      <div class="base l" id="base-l"></div>
+      <div class="base r" id="base-r"></div>
+    </div>
+  </div>
+  <button class="arrow next" id="btn-next" aria-label="Próxima página">›</button>
+</div>
+
+<footer class="footer">
+  <div class="dots" id="dots"></div>
+  <div class="hint">arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para editar</div>
+</footer>
+
+<!-- editor de foto -->
+<div class="scrim" id="scrim-photo">
+  <div class="modal">
+    <h2 id="ph-title">Editar foto</h2>
+    <div class="drop-zone" id="dz">
+      <div class="dz-txt" id="dz-txt">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-4 4 3 3-2 6 5"/>
+        </svg>
+        <span>clique ou arraste uma foto aqui</span>
+      </div>
+      <img id="dz-img" alt="" hidden>
+      <div class="dz-actions" id="dz-actions" hidden>
+        <button class="btn" id="btn-replace">trocar</button>
+        <button class="btn danger" id="btn-removephoto">remover</button>
+      </div>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="field">
+      <label for="ed-cap">Legenda</label>
+      <textarea id="ed-cap" placeholder="escreva uma legenda fofa…" maxlength="140"></textarea>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="ed-date">Data</label>
+        <input type="text" id="ed-date" placeholder="14 fev 2024, verão de 2019…" maxlength="40">
+      </div>
+      <div class="field">
+        <label for="ed-cal">ou calendário</label>
+        <input type="date" id="ed-cal">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="ph-cancel">cancelar</button>
+      <button class="btn primary" id="ph-save">salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- editor de capa -->
+<div class="scrim" id="scrim-cover">
+  <div class="modal">
+    <h2>Editar capa</h2>
+    <div class="field"><label for="cv-title">Título</label><input type="text" id="cv-title" maxlength="60"></div>
+    <div class="field"><label for="cv-sub">Subtítulo</label><input type="text" id="cv-sub" maxlength="120"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="cv-cancel">cancelar</button>
+      <button class="btn primary" id="cv-save">salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirmação -->
+<div class="scrim" id="scrim-confirm">
+  <div class="modal">
+    <h2 id="cf-title">Tem certeza?</h2>
+    <p class="msg" id="cf-msg"></p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="cf-no">cancelar</button>
+      <button class="btn primary danger" id="cf-yes">confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ═══════════════ constantes ═══════════════ */
+const PAGE_W = 470, PAGE_H = 620, BOOK_W = PAGE_W * 2;
+const SLOTS_PER_PAGE = 4;
+const FLIP_MS = 620;
+const DB_NAME = 'album-casal', DB_VER = 1, S_META = 'meta', S_PHOTOS = 'photos';
+const LS_PREFIX = 'album-casal:';
+const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+const $ = s => document.querySelector(s);
+const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const fmtDate = iso => { const [y,m,d] = iso.split('-').map(Number); return `${d} ${MESES[m-1]} ${y}`; };
+
+/* ╔══════════════════════════════════════════════════════════════════╗
+   ║  CONFIGURAÇÃO DA NUVEM (Supabase)                                ║
+   ║                                                                  ║
+   ║  Preencha os dois valores abaixo para o álbum sincronizar entre  ║
+   ║  aparelhos. Deixando em branco, ele continua funcionando         ║
+   ║  local e offline, guardando tudo só neste navegador.             ║
+   ║                                                                  ║
+   ║  Onde achar: painel do Supabase → Project Settings → API         ║
+   ║  A chave `anon` é pública de propósito; quem protege os dados    ║
+   ║  são as políticas RLS do arquivo supabase-setup.sql.             ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+const SUPABASE_URL      = 'https://ssmbnnnebxkyvhtzejcz.supabase.co';   // ex.: 'https://abcdefgh.supabase.co'
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNzbWJubm5lYnhreXZodHplamN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NTU5NDMsImV4cCI6MjEwMjEzMTk0M30.UrVJIGO_zkLHq4y09uLWj99m6tXHE8dghW6XOnQ9rtU';   // ex.: 'eyJhbGciOiJIUzI1NiIsInR5cCI6...'
+
+const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+const BUCKET = 'fotos';
+const ROW_ID = 'main';
+// Identifica esta aba para o realtime ignorar o eco das gravações próprias.
+const CLIENT_ID = Math.random().toString(36).slice(2);
+const LS_FLIPPED = LS_PREFIX + 'pagina';
+
+/* ═══════════════ armazenamento ═══════════════
+   Dois back-ends com a MESMA interface (init/loadMeta/saveMeta/preload/
+   putPhoto/getPhotoURL/delPhoto/wipe); `DB` aponta para o escolhido.
+
+   Local: IndexedDB comporta centenas de fotos. Alguns navegadores o
+   bloqueiam em file:// — daí cai para localStorage com fotos menores. */
+const Store = {
+  mode: 'idb', db: null,
+
+  async init() {
+    try {
+      this.db = await new Promise((res, rej) => {
+        if (!window.indexedDB) return rej(new Error('sem indexedDB'));
+        const rq = indexedDB.open(DB_NAME, DB_VER);
+        rq.onupgradeneeded = () => {
+          const db = rq.result;
+          if (!db.objectStoreNames.contains(S_META)) db.createObjectStore(S_META);
+          if (!db.objectStoreNames.contains(S_PHOTOS)) db.createObjectStore(S_PHOTOS);
+        };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error || new Error('idb bloqueado'));
+        rq.onblocked = () => rej(new Error('idb bloqueado'));
+        setTimeout(() => rej(new Error('idb timeout')), 3000);
+      });
+      this.mode = 'idb';
+    } catch (e) {
+      this.mode = 'ls';
+      console.warn('IndexedDB indisponível, usando localStorage:', e.message);
+    }
+  },
+
+  _tx(store, mode) { return this.db.transaction(store, mode).objectStore(store); },
+  _req(rq) { return new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); }); },
+
+  async saveMeta(obj) {
+    if (this.mode === 'idb') return this._req(this._tx(S_META,'readwrite').put(obj,'album'));
+    localStorage.setItem(LS_PREFIX + 'meta', JSON.stringify(obj));
+  },
+  async loadMeta() {
+    if (this.mode === 'idb') return await this._req(this._tx(S_META,'readonly').get('album')) || null;
+    try { return JSON.parse(localStorage.getItem(LS_PREFIX + 'meta')); } catch (e) { return null; }
+  },
+  async putPhoto(id, blob) {
+    if (this.mode === 'idb') return this._req(this._tx(S_PHOTOS,'readwrite').put(blob, id));
+    localStorage.setItem(LS_PREFIX + 'ph:' + id, await blobToDataURL(blob));
+  },
+  async getPhotoURL(id) {
+    if (this.mode === 'idb') {
+      const blob = await this._req(this._tx(S_PHOTOS,'readonly').get(id));
+      return blob ? URL.createObjectURL(blob) : null;
+    }
+    return localStorage.getItem(LS_PREFIX + 'ph:' + id);
+  },
+  async preload(ids, into) {
+    for (const id of ids) { const u = await this.getPhotoURL(id); if (u) into.set(id, u); }
+  },
+  async delPhoto(id) {
+    if (this.mode === 'idb') return this._req(this._tx(S_PHOTOS,'readwrite').delete(id));
+    localStorage.removeItem(LS_PREFIX + 'ph:' + id);
+  },
+  async wipe() {
+    if (this.mode === 'idb') {
+      await this._req(this._tx(S_PHOTOS,'readwrite').clear());
+      await this._req(this._tx(S_META,'readwrite').clear());
+    } else {
+      Object.keys(localStorage).filter(k => k.startsWith(LS_PREFIX)).forEach(k => localStorage.removeItem(k));
+    }
+  },
+};
+
+/* ═══════════════ armazenamento na nuvem ═══════════════
+   Metadados numa única linha da tabela `album`; fotos num bucket PRIVADO,
+   servidas por URL assinada (o bucket privado é o que impede alguém de
+   abrir as fotos só por adivinhar o endereço). */
+const Cloud = {
+  mode: 'cloud', sb: null, urls: new Map(),
+
+  async init() {
+    await new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      s.onload = res;
+      s.onerror = () => rej(new Error('não consegui carregar a biblioteca do Supabase'));
+      document.head.appendChild(s);
+    });
+    this.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  },
+
+  async session() { return (await this.sb.auth.getSession()).data.session; },
+
+  async loadMeta() {
+    const { data, error } = await this.sb.from('album').select('*').eq('id', ROW_ID).maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return { title: data.title, subtitle: data.subtitle, pages: data.pages || [] };
+  },
+
+  async saveMeta(obj) {
+    const { error } = await this.sb.from('album').upsert({
+      id: ROW_ID, title: obj.title, subtitle: obj.subtitle, pages: obj.pages,
+      updated_at: new Date().toISOString(), updated_by: CLIENT_ID,
+    });
+    if (error) throw error;
+  },
+
+  // Uma chamada só para todas as fotos — assinar uma a uma seria uma ida
+  // ao servidor por foto.
+  async preload(ids, into) {
+    if (!ids.length) return;
+    const { data, error } = await this.sb.storage.from(BUCKET)
+      .createSignedUrls(ids.map(i => i + '.jpg'), 60 * 60 * 24);
+    if (error) throw error;
+    (data || []).forEach((d, i) => {
+      if (d && d.signedUrl) { this.urls.set(ids[i], d.signedUrl); into.set(ids[i], d.signedUrl); }
+    });
+  },
+
+  async putPhoto(id, blob) {
+    const { error } = await this.sb.storage.from(BUCKET)
+      .upload(id + '.jpg', blob, { contentType: 'image/jpeg', upsert: true });
+    if (error) throw error;
+    this.urls.delete(id);
+  },
+
+  async getPhotoURL(id) {
+    if (this.urls.has(id)) return this.urls.get(id);
+    const { data, error } = await this.sb.storage.from(BUCKET).createSignedUrl(id + '.jpg', 60 * 60 * 24);
+    if (error || !data) return null;
+    this.urls.set(id, data.signedUrl);
+    return data.signedUrl;
+  },
+
+  async delPhoto(id) {
+    this.urls.delete(id);
+    await this.sb.storage.from(BUCKET).remove([id + '.jpg']);
+  },
+
+  // As fotos já são removidas uma a uma por quem chama; aqui só resta
+  // zerar a linha, que o save() seguinte reescreve com os padrões.
+  async wipe() { await this.sb.from('album').delete().eq('id', ROW_ID); },
+};
+
+let DB = Store;
+
+function blobToDataURL(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+/* Reduz a foto antes de guardar: um álbum não precisa de 12 MP por slot,
+   e no modo localStorage o orçamento é apertado. */
+async function processImage(file) {
+  // Só o localStorage tem orçamento apertado; IndexedDB e nuvem aguentam mais.
+  const apertado = DB.mode === 'ls';
+  const maxDim  = apertado ? 900 : 1600;
+  const quality = apertado ? 0.72 : 0.86;
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) { bmp = await createImageBitmap(file); }
+  const k = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  if (bmp.close) bmp.close();
+  return await new Promise(r => cv.toBlob(r, 'image/jpeg', quality));
+}
+
+/* ═══════════════ estado ═══════════════ */
+const album = { title: 'Nosso Álbum', subtitle: 'uma coleção dos nossos momentos favoritos', pages: [] };
+const urlCache = new Map();          // id da foto -> object URL / data URL
+let faces = [];                      // sequência de faces do livro
+let sheets = 0;                      // número de folhas físicas
+let angles = [];                     // ângulo atual de cada folha (0 … -180)
+let flipped = 0;                     // folhas já viradas (estado assentado)
+let anim = null;                     // animação em curso
+let drag = null;                     // arraste em curso
+let queue = [];                      // folhas enfileiradas (navegação por bolinhas)
+const sheetEls = [];
+
+const newPage = () => ({ slots: Array.from({length: SLOTS_PER_PAGE}, () => ({ photo: null, caption: '', date: '' })) });
+
+/* ═══════════════ montagem do livro ═══════════════
+   As faces se encadeiam assim (P = nº de páginas):
+
+     capa | pág1     pág2 | pág3     …     [vazia] | contracapa
+
+   A capa sempre ocupa uma face direita, então a pág. 1 cai na esquerda
+   e as páginas se emparelham naturalmente. Se a contagem der ímpar,
+   uma face vazia entra logo antes da contracapa. */
+function buildFaces() {
+  faces = [{ t: 'cover' }];
+  album.pages.forEach((_, i) => faces.push({ t: 'page', i }));
+  if ((faces.length + 1) % 2 === 1) faces.push({ t: 'blank' });
+  faces.push({ t: 'backcover' });
+  sheets = faces.length / 2;
+}
+
+function faceHTML(f) {
+  if (f.t === 'cover') {
+    return `<div class="rule"></div>
+      <div class="diamond"></div>
+      <h1>${esc(album.title)}</h1>
+      <div class="sub">${esc(album.subtitle)}</div>
+      <button class="edit-cover" data-cover title="Editar capa">✎</button>
+      <div class="open-hint">toque para abrir →</div>`;
+  }
+  if (f.t === 'backcover') return `<div class="rule"></div><div class="fim">fim</div><div class="diamond"></div>`;
+  if (f.t === 'blank') return `<span>· · ·</span>`;
+
+  const page = album.pages[f.i];
+  const slots = page.slots.map((s, j) => `
+    <div class="slot" data-page="${f.i}" data-slot="${j}" style="transform:rotate(${j % 2 ? 1.4 : -1.4}deg)">
+      <div class="frame">${slotInner(s)}</div>
+      <div class="cap${s.caption ? '' : ' empty'}">${esc(s.caption || 'escreva uma legenda fofa…')}</div>
+      <div class="dt${s.date ? '' : ' empty'}">${esc(s.date || 'data')}</div>
+    </div>`).join('');
+  return `<div class="paper">
+      <button class="delpage" data-delpage="${f.i}" title="Remover esta página">✕</button>
+      <div class="grid">${slots}</div>
+    </div>
+    <div class="pgnum">${f.i + 1} de ${album.pages.length}</div>`;
+}
+
+function slotInner(s) {
+  const url = s.photo && urlCache.get(s.photo);
+  if (url) return `<img src="${url}" alt="">`;
+  return `<div class="ph">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-4 4 3 3-2 6 5"/>
+      </svg>
+      <span>toque para<br>adicionar foto</span>
+    </div>`;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+}
+
+function rebuild() {
+  buildFaces();
+  const book = $('#book');
+  sheetEls.forEach(el => el.remove());
+  sheetEls.length = 0;
+  if (angles.length !== sheets) {
+    const old = angles;
+    angles = Array.from({ length: sheets }, (_, i) => old[i] !== undefined ? old[i] : (i < flipped ? -180 : 0));
+  }
+  flipped = clamp(flipped, 0, sheets);
+
+  for (let i = 0; i < sheets; i++) {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    sheet.faces = []; sheet.shines = [];
+    for (const [side, f] of [['front', faces[2*i]], ['back', faces[2*i+1]]]) {
+      const face = document.createElement('div');
+      face.className = 'face ' + side + (f.t === 'cover' ? ' cover' : f.t === 'backcover' ? ' backcover' : f.t === 'blank' ? ' blank' : '');
+      face.innerHTML = faceHTML(f) + '<div class="gutter"></div><div class="shine"></div>';
+      sheet.appendChild(face);
+      sheet.faces.push(face);
+      sheet.shines.push(face.lastElementChild);
+    }
+    book.appendChild(sheet);
+    sheetEls.push(sheet);
+  }
+  renderDots();
+}
+
+/* Atualiza um slot sem recriar o livro inteiro (evita piscar a imagem). */
+function refreshSlot(pi, si) {
+  const el = document.querySelector(`.slot[data-page="${pi}"][data-slot="${si}"]`);
+  if (!el) return;
+  const s = album.pages[pi].slots[si];
+  el.querySelector('.frame').innerHTML = slotInner(s);
+  const cap = el.querySelector('.cap');
+  cap.textContent = s.caption || 'escreva uma legenda fofa…';
+  cap.classList.toggle('empty', !s.caption);
+  const dt = el.querySelector('.dt');
+  dt.textContent = s.date || 'data';
+  dt.classList.toggle('empty', !s.date);
+}
+
+function refreshCover() {
+  document.querySelectorAll('.cover h1').forEach(e => e.textContent = album.title);
+  document.querySelectorAll('.cover .sub').forEach(e => e.textContent = album.subtitle);
+}
+
+/* ═══════════════ animação ═══════════════ */
+const easeInOut = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+
+function render() {
+  let pos = 0;
+  for (let i = 0; i < sheets; i++) pos += Math.abs(angles[i]) / 180;
+
+  // `drag` NÃO entra aqui. Ele é armado em todo pointerdown, e desligar os
+  // cliques nesse momento trocava o alvo do clique: o mouseup passava a
+  // acertar a folha em vez da moldura, o navegador resolvia o click no
+  // ancestral comum e `.closest('.slot')` devolvia null — nenhum clique
+  // abria nada. Um arraste de verdade já é neutralizado por suppressClickUntil.
+  const busy = !!anim || queue.length > 0;
+  for (let i = 0; i < sheets; i++) {
+    const a = angles[i], p = Math.abs(a) / 180, el = sheetEls[i];
+    el.style.transform = `rotateY(${a}deg)`;
+    const moving = p > 0.001 && p < 0.999;
+    el.style.zIndex = moving ? sheets + 10 : (a <= -90 ? i : sheets - i);
+    el.shines[0].style.opacity = clamp(p * 2, 0, 1);
+    el.shines[1].style.opacity = clamp((1 - p) * 2, 0, 1);
+    // Só as duas faces à vista recebem cliques — nada por baixo intercepta.
+    el.faces[0].style.pointerEvents = (!busy && i === flipped) ? 'auto' : 'none';
+    el.faces[1].style.pointerEvents = (!busy && i === flipped - 1) ? 'auto' : 'none';
+  }
+
+  // Livro fechado fica centralizado na metade visível; aberto, centralizado no todo.
+  let shift = 0;
+  if (pos < 1) shift = -PAGE_W/2 * (1 - pos);
+  else if (pos > sheets - 1) shift = PAGE_W/2 * (pos - (sheets - 1));
+  $('#book').style.transform = `scale(var(--scale)) translateX(${shift}px)`;
+  $('#base-l').style.opacity = clamp(pos * 2, 0, 1);
+  $('#base-r').style.opacity = clamp((sheets - pos) * 2, 0, 1);
+}
+
+function tick() {
+  if (anim) {
+    const p = clamp((performance.now() - anim.t0) / anim.dur, 0, 1);
+    angles[anim.i] = anim.from + (anim.to - anim.from) * easeInOut(p);
+    if (p >= 1) {
+      angles[anim.i] = anim.to;
+      flipped = anim.to <= -90 ? anim.i + 1 : anim.i;
+      anim = null;
+      if (queue.length) startFlip(queue.shift());
+      else { updateNav(); saveLocalPos(); }
+    }
+  }
+  render();
+  requestAnimationFrame(tick);
+}
+
+function startFlip(dir) {
+  const i = dir > 0 ? flipped : flipped - 1;
+  if (i < 0 || i >= sheets) { queue.length = 0; updateNav(); return; }
+  anim = { i, from: angles[i], to: dir > 0 ? -180 : 0, t0: performance.now(), dur: queue.length ? FLIP_MS * 0.45 : FLIP_MS };
+  updateNav();
+}
+
+function turn(dir) {
+  if (anim || drag) return;
+  if (dir > 0 && flipped >= sheets) return;
+  if (dir < 0 && flipped <= 0) return;
+  startFlip(dir);
+}
+
+function goTo(target) {
+  if (anim || drag || target === flipped) return;
+  const dir = target > flipped ? 1 : -1;
+  queue = Array(Math.abs(target - flipped)).fill(dir);
+  startFlip(queue.shift());
+}
+
+/* ═══════════════ arraste ═══════════════ */
+$('#viewport').addEventListener('pointerdown', e => {
+  if (anim || queue.length) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  const rect = $('#book').getBoundingClientRect();
+  const forward = e.clientX > rect.left + rect.width / 2;
+  const i = forward ? flipped : flipped - 1;
+  if (i < 0 || i >= sheets) return;
+  drag = { i, forward, x0: e.clientX, y0: e.clientY, moved: false, prog: 0, pid: e.pointerId };
+});
+
+window.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const dx = e.clientX - drag.x0;
+  if (!drag.moved) {
+    if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - drag.y0)) return;
+    drag.moved = true;
+    $('#viewport').setPointerCapture(drag.pid);
+  }
+  const span = PAGE_W * currentScale();
+  drag.prog = clamp((drag.forward ? -dx : dx) / span, 0, 1);
+  angles[drag.i] = drag.forward ? -180 * drag.prog : -180 + 180 * drag.prog;
+});
+
+function endDrag() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) return;
+  try { $('#viewport').releasePointerCapture(d.pid); } catch (err) {}
+  const complete = d.prog > 0.32;
+  const to = d.forward ? (complete ? -180 : 0) : (complete ? 0 : -180);
+  anim = { i: d.i, from: angles[d.i], to, t0: performance.now(), dur: FLIP_MS * (1 - d.prog * 0.55) };
+  // Soltar o dedo depois de arrastar dispara um click — uma janela curta o
+  // ignora, para o gesto não abrir o editor da foto por baixo. (Um listener
+  // `once` não serviria: se o click não vier, ele engoliria o clique seguinte.)
+  suppressClickUntil = performance.now() + 350;
+}
+let suppressClickUntil = 0;
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+const currentScale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scale')) || 1;
+
+/* ═══════════════ navegação ═══════════════ */
+function renderDots() {
+  const box = $('#dots');
+  box.innerHTML = '';
+  for (let i = 0; i <= sheets; i++) {
+    const b = document.createElement('button');
+    b.className = 'dot' + (i === flipped ? ' on' : '');
+    b.title = i === 0 ? 'Capa' : i === sheets ? 'Contracapa' : `Páginas ${i*2-1}–${i*2}`;
+    b.onclick = () => goTo(i);
+    box.appendChild(b);
+  }
+}
+function updateNav() {
+  $('#btn-prev').disabled = flipped <= 0 || !!anim;
+  $('#btn-next').disabled = flipped >= sheets || !!anim;
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === flipped));
+}
+$('#btn-prev').onclick = () => turn(-1);
+$('#btn-next').onclick = () => turn(1);
+window.addEventListener('keydown', e => {
+  if (document.querySelector('.scrim.on')) { if (e.key === 'Escape') closeAll(); return; }
+  if (e.key === 'ArrowRight') turn(1);
+  else if (e.key === 'ArrowLeft') turn(-1);
+});
+
+/* ═══════════════ ajuste de escala ═══════════════ */
+function fit() {
+  const st = $('#stage');
+  const availW = st.clientWidth - 104;   // espaço das setas
+  const availH = st.clientHeight - 8;
+  const s = clamp(Math.min(availW / BOOK_W, availH / PAGE_H), 0.22, 1.25);
+  document.documentElement.style.setProperty('--scale', s);
+}
+window.addEventListener('resize', fit);
+
+/* ═══════════════ interações no livro ═══════════════ */
+$('#book').addEventListener('click', e => {
+  if (performance.now() < suppressClickUntil) return;
+  if (e.target.closest('[data-cover]')) { openCover(); return; }
+  if (e.target.closest('.cover')) { turn(1); return; }
+  const del = e.target.closest('[data-delpage]');
+  if (del) { removePage(+del.dataset.delpage); return; }
+  const slot = e.target.closest('.slot');
+  if (slot) openPhoto(+slot.dataset.page, +slot.dataset.slot);
+});
+
+// arrastar um arquivo direto para cima de um slot
+$('#book').addEventListener('dragover', e => {
+  const f = e.target.closest('.slot');
+  if (!f) return;
+  e.preventDefault();
+  f.querySelector('.frame').classList.add('drop');
+});
+$('#book').addEventListener('dragleave', e => {
+  const f = e.target.closest('.slot');
+  if (f) f.querySelector('.frame').classList.remove('drop');
+});
+$('#book').addEventListener('drop', async e => {
+  const slot = e.target.closest('.slot');
+  if (!slot) return;
+  e.preventDefault();
+  slot.querySelector('.frame').classList.remove('drop');
+  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!file || !file.type.startsWith('image/')) return;
+  const pi = +slot.dataset.page, si = +slot.dataset.slot;
+  await setPhoto(pi, si, file);
+  refreshSlot(pi, si);
+  save();
+});
+
+async function setPhoto(pi, si, file) {
+  const s = album.pages[pi].slots[si];
+  try {
+    const blob = await processImage(file);
+    const id = uid();
+    await DB.putPhoto(id, blob);
+    if (s.photo) await dropPhoto(s.photo);
+    s.photo = id;
+    urlCache.set(id, await DB.getPhotoURL(id));
+  } catch (err) {
+    console.error(err);
+    toast(err && err.name === 'QuotaExceededError'
+      ? 'Espaço de armazenamento cheio — remova algumas fotos.'
+      : 'Não consegui carregar essa imagem.');
+  }
+}
+async function dropPhoto(id) {
+  const u = urlCache.get(id);
+  if (u && u.startsWith('blob:')) URL.revokeObjectURL(u);
+  urlCache.delete(id);
+  await DB.delPhoto(id);
+}
+
+/* ═══════════════ páginas ═══════════════ */
+$('#btn-add').onclick = () => {
+  album.pages.push(newPage());
+  rebuild();
+  save();
+  const target = Math.min(sheets, Math.ceil((album.pages.length) / 2));
+  goTo(target);
+  toast('Página adicionada');
+};
+
+async function removePage(i) {
+  if (album.pages.length <= 1) { toast('O álbum precisa de pelo menos uma página.'); return; }
+  const ok = await confirmDialog('Remover esta página?', `As ${SLOTS_PER_PAGE} fotos, legendas e datas da página ${i+1} serão apagadas. Isso não pode ser desfeito.`);
+  if (!ok) return;
+  for (const s of album.pages[i].slots) if (s.photo) await dropPhoto(s.photo);
+  album.pages.splice(i, 1);
+  rebuild();                                  // recalcula `sheets` e limita `flipped`
+  angles = Array.from({ length: sheets }, (_, k) => k < flipped ? -180 : 0);
+  renderDots();
+  updateNav();
+  save();
+  toast('Página removida');
+}
+
+$('#btn-clear').onclick = async () => {
+  const ok = await confirmDialog('Limpar o álbum inteiro?', 'Todas as fotos, legendas, datas e páginas serão apagadas definitivamente.');
+  if (!ok) return;
+  for (const p of album.pages) for (const s of p.slots) if (s.photo) await dropPhoto(s.photo);
+  await DB.wipe();
+  album.title = 'Nosso Álbum';
+  album.subtitle = 'uma coleção dos nossos momentos favoritos';
+  album.pages = Array.from({ length: 4 }, newPage);
+  flipped = 0; angles = [];
+  rebuild();
+  updateNav();
+  save();
+  toast('Álbum limpo');
+};
+
+/* ═══════════════ modais ═══════════════ */
+function openScrim(id) { $(id).classList.add('on'); }
+function closeAll() {
+  document.querySelectorAll('.scrim').forEach(s => s.classList.remove('on'));
+  // Fechar o diálogo por fora conta como "cancelar": sem isso a promessa
+  // de confirmDialog ficaria pendente para sempre.
+  if (confirmResolve) { confirmResolve(false); confirmResolve = null; }
+  // Mudança que chegou da outra pessoa enquanto você editava: aplica agora,
+  // para não trocar o conteúdo debaixo de um formulário aberto.
+  if (pendingRemote) pullRemote();
+}
+document.querySelectorAll('.scrim').forEach(s => s.addEventListener('mousedown', e => { if (e.target === s) closeAll(); }));
+
+let editing = null;      // { pi, si, photo, dirtyFile }
+$('#dz').onclick = () => $('#file').click();
+$('#btn-replace').onclick = e => { e.stopPropagation(); $('#file').click(); };
+$('#btn-removephoto').onclick = e => { e.stopPropagation(); editing.photo = null; editing.pendingFile = null; paintEditor(); };
+$('#file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  editing.pendingFile = f;
+  editing.previewURL = URL.createObjectURL(f);
+  paintEditor();
+  e.target.value = '';
+};
+$('#dz').addEventListener('dragover', e => { e.preventDefault(); $('#dz').classList.add('over'); });
+$('#dz').addEventListener('dragleave', () => $('#dz').classList.remove('over'));
+$('#dz').addEventListener('drop', e => {
+  e.preventDefault(); $('#dz').classList.remove('over');
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f || !f.type.startsWith('image/')) return;
+  editing.pendingFile = f;
+  editing.previewURL = URL.createObjectURL(f);
+  paintEditor();
+});
+$('#ed-cal').onchange = e => { if (e.target.value) $('#ed-date').value = fmtDate(e.target.value); };
+
+function openPhoto(pi, si) {
+  const s = album.pages[pi].slots[si];
+  editing = { pi, si, photo: s.photo, pendingFile: null, previewURL: null };
+  $('#ph-title').textContent = `Foto ${si + 1} · página ${pi + 1}`;
+  $('#ed-cap').value = s.caption;
+  $('#ed-date').value = s.date;
+  $('#ed-cal').value = '';
+  paintEditor();
+  openScrim('#scrim-photo');
+  setTimeout(() => $('#ed-cap').focus(), 120);
+}
+
+function paintEditor() {
+  const url = editing.previewURL || (editing.photo && urlCache.get(editing.photo));
+  $('#dz-img').hidden = !url;
+  $('#dz-txt').hidden = !!url;
+  $('#dz-actions').hidden = !url;
+  if (url) $('#dz-img').src = url;
+}
+
+$('#ph-cancel').onclick = () => { if (editing.previewURL) URL.revokeObjectURL(editing.previewURL); closeAll(); };
+$('#ph-save').onclick = async () => {
+  const { pi, si } = editing;
+  const s = album.pages[pi].slots[si];
+  const btn = $('#ph-save');
+  btn.disabled = true; btn.textContent = 'salvando…';
+  if (editing.pendingFile) {
+    await setPhoto(pi, si, editing.pendingFile);
+  } else if (!editing.photo && s.photo) {
+    await dropPhoto(s.photo);
+    s.photo = null;
+  }
+  if (editing.previewURL) URL.revokeObjectURL(editing.previewURL);
+  s.caption = $('#ed-cap').value.trim();
+  s.date = $('#ed-date').value.trim();
+  btn.disabled = false; btn.textContent = 'salvar';
+  refreshSlot(pi, si);
+  save();
+  closeAll();
+};
+
+function openCover() {
+  $('#cv-title').value = album.title;
+  $('#cv-sub').value = album.subtitle;
+  openScrim('#scrim-cover');
+  setTimeout(() => $('#cv-title').focus(), 120);
+}
+$('#cv-cancel').onclick = closeAll;
+$('#cv-save').onclick = () => {
+  album.title = $('#cv-title').value.trim() || 'Nosso Álbum';
+  album.subtitle = $('#cv-sub').value.trim();
+  refreshCover();
+  save();
+  closeAll();
+};
+
+let confirmResolve = null;
+function confirmDialog(title, msg) {
+  $('#cf-title').textContent = title;
+  $('#cf-msg').textContent = msg;
+  openScrim('#scrim-confirm');
+  return new Promise(res => { confirmResolve = res; });
+}
+// A resposta é capturada antes de closeAll(), que resolve como `false`
+// qualquer diálogo ainda pendente.
+function settleConfirm(v) { const r = confirmResolve; confirmResolve = null; closeAll(); if (r) r(v); }
+$('#cf-no').onclick = () => settleConfirm(false);
+$('#cf-yes').onclick = () => settleConfirm(true);
+
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+/* ═══════════════ persistência ═══════════════ */
+let saveT, salvando = false, salvarDeNovo = false;
+
+function setSync(estado, msg) {
+  if (!CLOUD) return;
+  const el = $('#sync');
+  el.hidden = false;
+  el.className = 'sync' + (estado === 'saving' ? ' saving' : estado === 'bad' ? ' bad' : '');
+  $('#sync-txt').textContent = msg;
+}
+
+// A página aberta é preferência de cada aparelho, não conteúdo do álbum:
+// fica só aqui, e virar página nunca gera escrita na nuvem.
+function saveLocalPos() { try { localStorage.setItem(LS_FLIPPED, String(flipped)); } catch (e) {} }
+
+function save() {
+  saveLocalPos();
+  clearTimeout(saveT);
+  saveT = setTimeout(flush, CLOUD ? 700 : 220);
+}
+
+async function flush() {
+  if (salvando) { salvarDeNovo = true; return; }
+  salvando = true;
+  setSync('saving', 'salvando…');
+  let ok = true;
+  try {
+    await DB.saveMeta({ title: album.title, subtitle: album.subtitle, pages: album.pages });
+  } catch (e) { ok = false; console.error(e); }
+  salvando = false;
+  if (ok) {
+    setSync('ok', 'sincronizado');
+    if (salvarDeNovo) { salvarDeNovo = false; flush(); }
+  } else {
+    setSync('bad', 'erro — tentando de novo');
+    if (!CLOUD) toast('Não consegui salvar as alterações.');
+    salvarDeNovo = false;
+    setTimeout(flush, 5000);
+  }
+}
+
+/* ═══════════════ login (modo nuvem) ═══════════════ */
+const ERROS = [
+  [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
+  [/email not confirmed/i,       'Confirme seu e-mail pelo link que enviamos e tente de novo.'],
+  [/user already registered/i,   'Esse e-mail já tem conta — escolha "entrar".'],
+  [/signups? not allowed|disabled/i, 'A criação de contas está desativada neste álbum.'],
+  [/at least 6/i,                'A senha precisa ter ao menos 6 caracteres.'],
+  [/rate limit|too many/i,       'Muitas tentativas seguidas. Espere um minuto.'],
+];
+const traduzErro = m => (ERROS.find(([re]) => re.test(m || '')) || [null, m])[1];
+
+function showGate() {
+  const gate = $('#gate'), err = $('#gate-err');
+  let modo = 'login';
+  gate.hidden = false;
+  $('#boot').classList.add('off');
+  return new Promise(resolve => {
+    $('#gate-toggle').onclick = () => {
+      modo = modo === 'login' ? 'signup' : 'login';
+      const ent = modo === 'login';
+      $('#gate-title').textContent   = ent ? 'Entrar no álbum' : 'Criar conta';
+      $('#gate-submit').textContent  = ent ? 'entrar' : 'criar conta';
+      $('#gate-alt-txt').textContent = ent ? 'ainda não tem conta?' : 'já tem conta?';
+      $('#gate-toggle').textContent  = ent ? 'criar uma' : 'entrar';
+      $('#gate-pass').autocomplete   = ent ? 'current-password' : 'new-password';
+      err.hidden = true;
+    };
+    $('#gate-form').onsubmit = async e => {
+      e.preventDefault();
+      const btn = $('#gate-submit'), rotulo = btn.textContent;
+      btn.disabled = true; btn.textContent = 'aguarde…'; err.hidden = true;
+      const email = $('#gate-email').value.trim(), password = $('#gate-pass').value;
+      let res;
+      try {
+        res = modo === 'login'
+          ? await Cloud.sb.auth.signInWithPassword({ email, password })
+          : await Cloud.sb.auth.signUp({ email, password });
+      } catch (ex) { res = { error: ex }; }
+      btn.disabled = false; btn.textContent = rotulo;
+      if (res.error) { err.textContent = traduzErro(res.error.message); err.hidden = false; return; }
+      // Sem sessão após cadastro = confirmação por e-mail está ligada.
+      if (!res.data || !res.data.session) {
+        err.textContent = 'Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.';
+        err.hidden = false;
+        return;
+      }
+      gate.hidden = true;
+      resolve();
+    };
+  });
+}
+
+$('#btn-logout').onclick = async () => {
+  const ok = await confirmDialog('Sair da conta?', 'O álbum continua guardado na nuvem — é só entrar de novo.');
+  if (!ok) return;
+  await Cloud.sb.auth.signOut();
+  location.reload();
+};
+
+/* ═══════════════ sincronização em tempo real ═══════════════ */
+let pendingRemote = false;
+
+function watchRemote() {
+  Cloud.sb.channel('album-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'album' }, payload => {
+      // Ignora o eco da própria gravação.
+      if (payload.new && payload.new.updated_by === CLIENT_ID) return;
+      if (document.querySelector('.scrim.on')) { pendingRemote = true; return; }
+      pullRemote();
+    })
+    .subscribe();
+}
+
+async function pullRemote() {
+  pendingRemote = false;
+  let saved = null;
+  try { saved = await DB.loadMeta(); } catch (e) { console.error(e); return; }
+  if (!saved || !Array.isArray(saved.pages) || !saved.pages.length) return;
+  album.title = saved.title || album.title;
+  album.subtitle = saved.subtitle !== undefined ? saved.subtitle : album.subtitle;
+  album.pages = saved.pages;
+  await hydratePhotos();
+  rebuild();
+  flipped = clamp(flipped, 0, sheets);
+  angles = Array.from({ length: sheets }, (_, i) => i < flipped ? -180 : 0);
+  updateNav();
+  toast('Álbum atualizado');
+}
+
+// Resolve as URLs das fotos ainda não carregadas, para o livro nascer completo.
+async function hydratePhotos() {
+  const ids = [];
+  album.pages.forEach(p => p.slots.forEach(s => { if (s.photo && !urlCache.has(s.photo)) ids.push(s.photo); }));
+  if (ids.length) { try { await DB.preload(ids, urlCache); } catch (e) { console.error(e); } }
+  // Foto que sumiu do armazenamento não deve deixar o slot quebrado.
+  album.pages.forEach(p => p.slots.forEach(s => { if (s.photo && !urlCache.has(s.photo)) s.photo = null; }));
+}
+
+/* ═══════════════ início ═══════════════ */
+(async function init() {
+  if (CLOUD) {
+    DB = Cloud;
+    try {
+      await DB.init();
+      if (!(await DB.session())) await showGate();
+    } catch (e) {
+      console.error(e);
+      $('#boot').textContent = 'não consegui conectar à nuvem — verifique a conexão e recarregue';
+      return;
+    }
+    $('#btn-logout').hidden = false;
+    setSync('ok', 'sincronizado');
+  } else {
+    await DB.init();
+  }
+
+  let saved = null;
+  try { saved = await DB.loadMeta(); }
+  catch (e) { console.error(e); setSync('bad', 'erro ao carregar'); }
+
+  if (saved && Array.isArray(saved.pages) && saved.pages.length) {
+    album.title = saved.title || album.title;
+    album.subtitle = saved.subtitle !== undefined ? saved.subtitle : album.subtitle;
+    album.pages = saved.pages;
+  } else {
+    album.pages = Array.from({ length: 4 }, newPage);
+  }
+  flipped = parseInt(localStorage.getItem(LS_FLIPPED) || '0', 10) || 0;
+
+  await hydratePhotos();
+
+  rebuild();
+  flipped = clamp(flipped, 0, sheets);
+  angles = Array.from({ length: sheets }, (_, i) => i < flipped ? -180 : 0);
+  fit();
+  updateNav();
+  render();
+  requestAnimationFrame(tick);
+  $('#boot').classList.add('off');
+  setTimeout(() => { const b = $('#boot'); if (b) b.remove(); }, 400);
+
+  if (CLOUD) watchRemote();
+  else if (DB.mode === 'ls') {
+    setTimeout(() => toast('Armazenamento reduzido neste navegador — as fotos são comprimidas mais.'), 900);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Configuração local do Claude Code
+.claude/
+
+# Script de provisionamento — roda no painel do Supabase, não no site
+supabase-setup.sql
