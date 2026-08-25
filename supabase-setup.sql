@@ -75,15 +75,21 @@ insert into storage.buckets (id, name, public)
 values ('fotos', 'fotos', false)
 on conflict (id) do nothing;
 
--- Os dois em null = "aceita qualquer tipo, até o limite global do projeto"
--- (50 MB por arquivo no plano free). É o padrão de um bucket novo, mas o
--- `on conflict do nothing` acima não corrige um bucket que já exista com
--- restrição — e uma lista de tipos sem os de vídeo recusaria os envios com
--- um erro de rede seco. Quem impõe o teto amigável é o app, em
--- MAX_VIDEO_MB; aperte aqui só se quiser um limite mais duro que aquele.
+-- `allowed_mime_types` em null = aceita qualquer tipo. É o padrão de um
+-- bucket novo, mas o `on conflict do nothing` acima não corrige um bucket
+-- que já exista com restrição — e uma lista sem os tipos de vídeo recusaria
+-- os envios com um erro de rede seco.
+--
+-- `file_size_limit` acompanha o MAX_VIDEO_MB do app (200 MB).
+--
+--   ⚠ ISTO SOZINHO NÃO BASTA. O limite do bucket nunca passa por cima do
+--   limite GLOBAL do projeto, em Storage → Settings → "Upload file size
+--   limit". No plano free esse global é 50 MB e não sobe — então, no free,
+--   vídeo acima de 50 MB vai ser recusado por mais que este número diga
+--   200. Levantar de verdade exige o plano Pro.
 update storage.buckets
    set allowed_mime_types = null,
-       file_size_limit    = null
+       file_size_limit    = 200 * 1024 * 1024
  where id = 'fotos';
 
 drop policy if exists fotos_select on storage.objects;

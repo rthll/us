@@ -147,9 +147,19 @@ localStorage e nunca vai para a nuvem — virar página não gera escrita remota
   no `<video>` é o que deixa o iOS decodificar esse quadro sem exigir um toque —
   ele só cai dentro do gesto, em `playVideo()`.
 - **Vídeo não é comprimido.** Recodificar no navegador trava a aba por minutos,
-  então o arquivo sobe como veio e o que existe é um teto (`MAX_VIDEO_MB`, abaixo
-  dos 50 MB por arquivo do Supabase free) com recusa em português. No modo
-  localStorage (`DB.mode === 'ls'`) o vídeo é recusado de saída.
+  então o arquivo sobe como veio e o que existe é um teto (`MAX_VIDEO_MB`, hoje
+  200) com recusa em português. No modo localStorage (`DB.mode === 'ls'`) o vídeo
+  é recusado de saída.
+- **`MAX_VIDEO_MB` é uma promessa que o app não cumpre sozinho.** Quem manda de
+  verdade é o limite global do projeto (Storage → Settings), que no plano free é
+  **50 MB e não sobe** — o `file_size_limit` do bucket não passa por cima dele.
+  Com o teto do app acima do que o projeto aceita, o arquivo passa pela validação
+  e morre no envio; `traduzErroDeEnvio()` existe para esse caso não virar um
+  "não consegui carregar esse arquivo" sem explicação. Ao mexer no número,
+  mexa nos três lugares: a constante, o painel e o `supabase-setup.sql`.
+- **Envio grande não tem progresso.** O botão fica em "salvando…" do começo ao
+  fim; num vídeo de 200 MB em rede de celular isso são minutos de tela parada,
+  sem porcentagem e sem como cancelar.
 - **`.mov` do iPhone** é aceito e toca no Safari, mas o Chrome no Android pode não
   abrir o mesmo arquivo — é limitação de codec, não do app.
 

@@ -561,9 +561,15 @@ const VIDEO_EXTS = ['mp4','webm','mov','m4v','ogv'];
 const VIDEO_MIME = { 'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov',
                      'video/x-m4v':'m4v', 'video/ogg':'ogv' };
 const VIDEO_RE = new RegExp('\\.(' + VIDEO_EXTS.join('|') + ')$', 'i');
-// O Supabase corta em 50 MB por arquivo no plano free; paramos antes para a
-// recusa ser uma frase em português e não um erro de rede.
-const MAX_VIDEO_MB = 45;
+/* ATENÇÃO: este teto só vale de verdade se o projeto no Supabase aceitar
+   arquivos desse tamanho. O plano free corta em 50 MB por arquivo e NÃO
+   deixa levantar — só no Pro o limite global vira configurável. Com um
+   valor aqui acima do que o projeto aceita, o arquivo passa por esta
+   validação e morre no storage, com erro de rede em vez de uma frase em
+   português. Ao mexer aqui, ajuste junto:
+     - Storage → Settings → "Upload file size limit" no painel, e
+     - `file_size_limit` do bucket em supabase-setup.sql. */
+const MAX_VIDEO_MB = 200;
 
 const uidVideo = ext => 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2,8) + '.' + ext;
 const isVideo = id => !!id && VIDEO_RE.test(id);
@@ -761,7 +767,9 @@ async function processVideo(file) {
   if (DB.mode === 'ls') throw erroDeUso('Este navegador está com armazenamento reduzido e não guarda vídeos.');
   const mb = file.size / 1048576;
   if (mb > MAX_VIDEO_MB) {
-    throw erroDeUso(`Esse vídeo tem ${Math.round(mb)} MB e o limite é ${MAX_VIDEO_MB} MB — envie um trecho mais curto.`);
+    // ceil, não round: um arquivo que passa por pouco arredondava PARA BAIXO
+    // e a frase virava "tem 200 MB e o limite é 200 MB".
+    throw erroDeUso(`Esse vídeo tem ${Math.ceil(mb)} MB e o limite é ${MAX_VIDEO_MB} MB — envie um trecho mais curto.`);
   }
   // A extensão vem do tipo declarado; o nome do arquivo é o plano B, e o
   // mp4 é o último recurso. Ela precisa sair desta lista, senão o id perde
@@ -1315,8 +1323,24 @@ async function setPhoto(pi, si, file) {
     console.error(err);
     toast(err && err.name === 'QuotaExceededError'
       ? 'Espaço de armazenamento cheio — remova algumas fotos.'
-      : (err && err.userMsg) || 'Não consegui carregar esse arquivo.');
+      : (err && err.userMsg) || traduzErroDeEnvio(err));
   }
+}
+
+/* O teto do app (MAX_VIDEO_MB) pode estar acima do que o projeto no
+   Supabase aceita — e aí o arquivo só é recusado lá, no meio do envio. Sem
+   esta tradução a pessoa recebe "não consegui carregar esse arquivo" para
+   um vídeo que o problema é só de tamanho, e tenta de novo para sempre. */
+function traduzErroDeEnvio(err) {
+  const txt = String((err && (err.message || err.error)) || '');
+  const cod = String((err && (err.statusCode || err.status)) || '');
+  if (cod === '413' || /exceeded the maximum allowed size|payload too large|entity too large/i.test(txt)) {
+    return 'O servidor recusou o arquivo por tamanho — o limite do projeto é menor que o do álbum.';
+  }
+  if (/failed to fetch|network|timeout/i.test(txt)) {
+    return 'A conexão caiu durante o envio. Tente de novo com uma rede melhor.';
+  }
+  return 'Não consegui carregar esse arquivo.';
 }
 async function dropPhoto(id) {
   const u = urlCache.get(id);
