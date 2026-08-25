@@ -67,10 +67,24 @@ end $$;
 -- PRIVADO de propósito: num bucket público, qualquer pessoa que
 -- descobrisse o endereço abriria as fotos. O app usa URLs assinadas,
 -- que expiram em 24 h e são renovadas a cada carregamento.
+--
+-- Guarda fotos E vídeos, apesar do nome (renomear o bucket obrigaria a
+-- mover tudo que já está lá dentro).
 
 insert into storage.buckets (id, name, public)
 values ('fotos', 'fotos', false)
 on conflict (id) do nothing;
+
+-- Os dois em null = "aceita qualquer tipo, até o limite global do projeto"
+-- (50 MB por arquivo no plano free). É o padrão de um bucket novo, mas o
+-- `on conflict do nothing` acima não corrige um bucket que já exista com
+-- restrição — e uma lista de tipos sem os de vídeo recusaria os envios com
+-- um erro de rede seco. Quem impõe o teto amigável é o app, em
+-- MAX_VIDEO_MB; aperte aqui só se quiser um limite mais duro que aquele.
+update storage.buckets
+   set allowed_mime_types = null,
+       file_size_limit    = null
+ where id = 'fotos';
 
 drop policy if exists fotos_select on storage.objects;
 create policy fotos_select on storage.objects
