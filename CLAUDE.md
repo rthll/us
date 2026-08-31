@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## O que é
 
 Álbum de fotos e vídeos de casal: um livro folheável em 3D, para duas pessoas,
-sincronizado entre aparelhos. **Todo o app é o `index.html`** (~2340 linhas: CSS,
+sincronizado entre aparelhos. **Todo o app é o `index.html`** (~2750 linhas: CSS,
 HTML e JS num arquivo só). Não há build, bundler, dependências, `package.json` nem
 testes automatizados. Editar o arquivo e recarregar é o ciclo de desenvolvimento
 inteiro.
@@ -98,6 +98,26 @@ da foto — uma quarta linha no slot roubaria. `faceHTML()` e `refreshSlot()` ch
 duas o mesmo helper de propósito: eles montam esse texto em dois lugares e divergiam
 na primeira mudança.
 
+### Quem é você
+
+Duas identidades convivem, e confundi-las é fácil:
+
+- **`CLIENT_ID`** identifica a **aba**. É um número aleatório por carregamento,
+  viaja em `updated_by` e existe só para o realtime ignorar o eco da própria
+  gravação. Não diz quem é a pessoa — os dois aparelhos dela têm ids diferentes,
+  e a mesma pessoa em duas abas também.
+- **`EU`** identifica a **pessoa**: é `session.user.id`, o mesmo nos dois
+  aparelhos de quem entrou com a mesma conta, e diferente entre vocês dois. É o
+  que separa "a sua nota" da "dela".
+
+Só o `EU` vai para o jsonb. O **e-mail nunca é gravado** — ele sai da sessão,
+aparece no modal do álbum e morre ali.
+
+`idDaSessao(ses)` é uma função **pura** de propósito: dá para verificar o ramo da
+nuvem sem ter conta, passando uma sessão de mentira. Sessão nula, sem `user` ou sem
+`id` cai num id por navegador (`euDesteNavegador()`), que é o que vale no modo
+local — onde não há conta e também não há com quem dividir o álbum.
+
 ### A identidade da mídia é o id
 
 `slot.photo` guarda **um id só**, e é ele que serve de chave no IndexedDB, de
@@ -120,10 +140,12 @@ Realtime pelo canal `album-live`; o eco da própria gravação é ignorado compa
 aberto fica em `pendingRemote` e só é aplicada ao fechar, para não trocar o conteúdo
 debaixo de um formulário.
 
-### Duas vistas
+### Três vistas
 
-`VIEW` é `'livro'` ou `'mapa'`, e `setView()` é o único lugar que troca. Não há
-rota nem histórico: a vista é transiente e o app sempre nasce no livro.
+`VIEW` é `'livro'`, `'mapa'` ou `'notas'` (a lista está em `VISTAS`), e `setView()`
+é o único lugar que troca. Não há rota nem histórico: a vista é transiente e o app
+sempre nasce no livro. Os dois painéis compartilham a classe `.painel` — ela não se
+chama `.mapview` justamente porque hospeda mais de uma vista.
 
 O que `setView()` precisa acertar, e por quê:
 
@@ -131,11 +153,21 @@ O que `setView()` precisa acertar, e por quê:
   `[hidden]{display:none !important}` derrotaria qualquer `display` de autor.
 - As setas são **filhas do `#stage`** e somem junto com ele, mesmo sendo
   `position:fixed` no celular. O **rodapé é irmão** e precisa do seu próprio.
-- `#btn-add` e `#btn-clear` agem sobre o livro: somem na outra vista. Isso não é
-  só arrumação — a 280px, com o botão da aba somado, os botões chegavam a 283px
-  e saíam da tela (com `body{overflow:hidden}`, sumir, não rolar). É a mesma
-  razão do `.btn-label` do "+ Página" cair em `max-width:430px`.
+- `#btn-add` age sobre o livro e some nas outras vistas.
 - Chama `fit()` ao voltar e `pauseVideos()` sempre — veja as invariantes 3 e 6.
+
+**A barra de cima é o recurso escasso.** A 280px ela não comporta um botão por
+destino somado a `+ Página`, `limpar` e `sair` — e com `body{overflow:hidden}` o
+que não cabe some, não rola. Por isso `limpar` e `sair` mudaram para o modal do
+álbum (o antigo "editar capa", agora aberto também pelo `···` da barra): as duas
+são raras, e `limpar` ainda por cima apagava o álbum inteiro morando a 6px do botão
+mais usado. Isso liberou a largura do controle segmentado, e é também a razão do
+`.btn-label` do "+ Página" cair em `max-width:430px`.
+
+Ao acrescentar qualquer coisa na barra, **meça a 280px em modo nuvem**, com o LED e
+o "sair" à vista — é o pior caso. E meça a borda dos botões contra `innerWidth`, não
+o `scrollWidth` da barra: a `.brand` tem `min-width:0` e encolhe primeiro,
+mascarando o estouro.
 
 ### O mapa
 
@@ -187,26 +219,6 @@ popup mais alto que o próprio mapa — que era o caso no celular deitado, 263px
 popup num mapa de 240px. Por isso o teto de `.pop-lista` acompanha a altura da tela
 (`min(212px, 26dvh)`), como o mapa acompanha (`clamp(240px, 56dvh, 520px)`).
 
-### Estilizar por cima do Leaflet
-
-Duas coisas fazem um override silenciosamente não valer — e ele **não some da
-folha**, só perde a disputa, então parece aplicado até alguém medir:
-
-1. **Ordem.** A folha do CDN é injetada em tempo de execução. Anexada no fim do
-   `<head>`, ela vem DEPOIS do `<style>` desta página e vence todo empate de
-   especificidade. Por isso `garantirLeaflet()` insere o `<link>` no **começo** do
-   `<head>`, com `insertBefore`, e não com `appendChild`.
-2. **`.leaflet-touch`.** Num aparelho de toque o Leaflet redefine borda, sombra,
-   tamanho e cantos da barra de zoom com um seletor mais específico. Toda regra
-   nossa sobre `.leaflet-bar` precisa da gêmea em `.leaflet-touch .leaflet-bar`.
-   O mesmo vale para a atribuição, que ele declara em
-   `.leaflet-container .leaflet-control-attribution`.
-
-Para conferir, meça o **valor computado**; ler a regra não diz quem ganhou. E
-cuidado ao inspecionar por CSSOM: a folha do CDN é cross-origin sem `crossorigin`,
-então `sheet.cssRules` **lança**, e um laço que engole a exceção pula a folha do
-Leaflet inteira — dando a impressão de que só as nossas regras existem.
-
 ### Marcar o ponto
 
 Segunda instância do Leaflet (`mapaPick`), dentro do editor da foto. As duas montam
@@ -227,6 +239,97 @@ a camada pela mesma `camadaOSM()`, para atribuição e `maxZoom` não divergirem
   Atlântico.
 - As coordenadas são gravadas com **6 casas** (~10 cm). Mais que isso é ruído de
   ponto flutuante que engorda o jsonb e muda `mapaAssinatura` à toa.
+
+### Estilizar por cima do Leaflet
+
+Duas coisas fazem um override silenciosamente não valer — e ele **não some da
+folha**, só perde a disputa, então parece aplicado até alguém medir:
+
+1. **Ordem.** A folha do CDN é injetada em tempo de execução. Anexada no fim do
+   `<head>`, ela vem DEPOIS do `<style>` desta página e vence todo empate de
+   especificidade. Por isso `garantirLeaflet()` insere o `<link>` no **começo** do
+   `<head>`, com `insertBefore`, e não com `appendChild`.
+2. **`.leaflet-touch`.** Num aparelho de toque o Leaflet redefine borda, sombra,
+   tamanho e cantos da barra de zoom com um seletor mais específico. Toda regra
+   nossa sobre `.leaflet-bar` precisa da gêmea em `.leaflet-touch .leaflet-bar`.
+   O mesmo vale para a atribuição, que ele declara em
+   `.leaflet-container .leaflet-control-attribution`.
+
+Para conferir, meça o **valor computado**; ler a regra não diz quem ganhou. E
+cuidado ao inspecionar por CSSOM: a folha do CDN é cross-origin sem `crossorigin`,
+então `sheet.cssRules` **lança**, e um laço que engole a exceção pula a folha do
+Leaflet inteira — dando a impressão de que só as nossas regras existem.
+
+### Duas agregações diferentes
+
+O mapa trabalha por **slot**: cada foto é um pino, e `coletarLugares()` devolve
+listas de slots. A aba de lugares trabalha por **lugar**: quatro fotos de Paris são
+uma linha só, e é `agruparLugares()` que faz isso. Elas não se substituem.
+
+`place.name` é texto livre, então **não existe entidade "lugar"** — quem dá
+identidade é `chaveLugar()`, que tira acentos, apara, colapsa espaços e baixa a
+caixa. Com isso "Paris", "paris " e "PARÍS" viram uma linha. "Paris, França"
+continua separada, porque é outro nome — e às vezes é exatamente o que se quer.
+
+Duas regras que valem lembrar:
+
+- **A grafia exibida é a mais frequente**; no empate vale a que apareceu primeiro,
+  porque o `Map` preserva a ordem de inserção.
+- **A capa da linha é a primeira foto com mídia resolvida**, não a primeira foto:
+  um lugar escrito num slot vazio não deve deixar a linha sem imagem se outra foto
+  do mesmo lugar tiver uma.
+
+Um lugar só existe enquanto **algum slot o cita**: apagar a última foto de Paris
+apaga Paris da lista. Renomear uma foto de "Paris" para "Paris, França" divide o
+lugar em dois. Os dois comportamentos são consequência de o lugar ser texto no
+slot, e não uma entidade própria.
+
+### As notas dos lugares
+
+`place.notas` é `{ "<EU>": 1..5 }` e mora no próprio slot — **não** numa coluna
+nova. Uma coluna exigiria `alter table` rodado à mão no painel, e o modo de falha
+seria grave: o `saveMeta()` faz upsert com um conjunto **fixo** de colunas, então
+enquanto ela não existisse **nada salvaria**, nem legenda nem foto. No jsonb não há
+SQL nenhum a rodar.
+
+O preço é a desnormalização: um lugar mora em vários slots, então `darNota()`
+escreve em **todos** eles. O que segura a consistência não é lock nenhum — é a
+linha **única** do álbum, gravada de uma vez só. Não existe gravação parcial.
+
+- **`notasDoLugar()` funde as notas de todos os slots do lugar.** Elas deveriam ser
+  idênticas; quando uma foto entra depois da nota, ela vem sem, e a fusão preenche a
+  lacuna. Ler só o primeiro slot mostraria "sem nota" nesse caso.
+- **Sem nota nenhuma, o campo sai do jsonb** (`delete s.place.notas`), para um lugar
+  sem nota não carregar um objeto vazio para sempre.
+- **A média é das notas presentes**: se só um votou, a média é a nota dele. Lugar sem
+  nota vai para o **fim** da lista — cuidado com o sentido da comparação, porque
+  `true - false` é 1 e manda o item para depois.
+- **A estrela é desenhada em SVG, não o caractere `★`** — mesmo motivo do triângulo
+  de play: em boa parte dos Androids ele vira emoji colorido.
+- A linha do lugar **não é um `<button>`** como no mapa: ela passou a ter controles
+  dentro, e botão dentro de botão não é HTML válido nem clica direito. Quem navega é
+  o `.lugar-abrir`.
+
+Como o lugar é texto no slot e não entidade própria, as notas herdam o que já valia
+para o lugar: **apagar a última foto apaga o lugar e as notas junto**, e renomear uma
+foto divide o lugar em dois, cada um levando uma cópia das notas.
+
+**A nota acompanha o lugar aonde ele aparecer** — popup do mapa, popup de grupo e
+lista de "sem ponto". Duas coisas que isso impôs:
+
+- A nota é por LUGAR e o mapa trabalha por FOTO, então existe `mediasNoMapa`
+  (chave → média), montada **uma vez por renderização**. Chamar `agruparLugares()`
+  dentro do laço dos pinos seria quadrático: ela varre o álbum inteiro.
+- **O selo mora FORA do contêiner que trunca.** Dentro de um elemento com
+  `text-overflow:ellipsis` ele é cortado junto com o nome — some por completo num
+  celular estreito. Por isso `.lugar-nome` e `.pop-item-nome` são caixas flex com o
+  texto num `<span>` próprio, e o selo como irmão que não encolhe.
+
+O SVG da estrela mede `1em`, então quem decide o tamanho é o `font-size` — é o que
+deixa a mesma marcação servir para o controle de 18px e para o selo de 12px.
+
+Ordenar (`ORDEM`: nota, fotos, nome) é preferência **de cada aparelho**: fica no
+localStorage e nunca vai para a nuvem, igual à página aberta.
 
 ### O livro
 
@@ -361,6 +464,11 @@ temporário com `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright-core` e apo
 `executablePath` para esse binário. Sirva por HTTP: em `file://` o IndexedDB pode
 ser bloqueado e o app cai no modo `ls`, que recusa vídeo.
 
+**Não espere por `.boot.off` visível.** O `#boot` ganha a classe e é *removido* 400ms
+depois; num álbum leve com cache quente ele já sumiu quando o teste vai olhar, e a
+espera trava até o timeout. Espere pela condição — `!#boot || #boot.classList
+.contains('off')` — que aguenta os dois estados.
+
 Para testar mídia sem arquivos de apoio, fabrique-a **dentro da página** e entregue
 ao `<input type=file>` por `DataTransfer`. Duas ratoeiras: `page.evaluate()` com uma
 string só *avalia* a expressão (uma arrow function volta como `undefined`) — passe
@@ -421,10 +529,18 @@ Levantadas e ainda não corrigidas:
   (crescer o `padding` do `.paper` no toque) ou mudam de lugar (levar o ✕ para a
   faixa do número da página); nenhuma é de graça.
 
-  `.edit-cover` (44px, 87% tocável) e `.dot` (26×44) já foram resolvidos por
+  `.edit-cover` (44px, 87% tocável), `.dot` (26×44) e a barra de cima já foram
+  resolvidos por
   `@media (pointer:coarse)` — que é a pergunta certa, e não a largura: o celular
   DEITADO tem 844px e não casaria com corte de tamanho nenhum, mas o dedo é o
   mesmo. A capa comporta o alvo porque está quase vazia; a página do álbum, não.
+
+  **Alvo grande custa altura, e a altura sai do livro.** Nos celulares em pé o
+  gargalo é a largura, então não custa nada; no DEITADO, a barra e a régua a 44px
+  cobravam 11% do livro juntas. Daí o bloco
+  `@media (pointer:coarse) and (max-height:500px)`, que baixa a barra para 36px e a
+  régua para 32px — mesma lógica do bloco de tela baixa, "tudo que não é o livro se
+  aperta". A perda residual é ~9%, e é o preço honesto de um alvo tocável.
 - Fotos sempre processadas a 1600px e **todas** pré-carregadas no boot
   (`hydratePhotos`), sem `loading="lazy"` nem `srcset`, para slots de ~160px no
   celular. O Supabase Storage aceita transformação de imagem por tamanho.

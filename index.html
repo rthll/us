@@ -69,6 +69,32 @@ body{
 .btn.primary:hover{background:oklch(53% 0.10 25)}
 .btn.danger{color:oklch(50% 0.14 25)}
 
+/* ── as três vistas ──
+   Um botão por destino, em vez do interruptor de dois estados: com três
+   vistas, "o rótulo é o destino" deixa de dizer para onde se pode ir. */
+.segs{
+  display:flex;flex:0 0 auto;border:1px solid oklch(88% 0.02 55);border-radius:99px;
+  background:oklch(99% 0.006 75);overflow:hidden;box-shadow:0 1px 3px oklch(45% 0.05 40 / .10);
+}
+.seg{
+  font-family:var(--sans);font-size:13px;font-weight:600;color:var(--ink-soft);
+  background:transparent;border:none;padding:7px 13px;cursor:pointer;white-space:nowrap;
+  transition:background .18s,color .18s;
+}
+.seg:hover{background:oklch(97% 0.02 40);color:var(--ink)}
+.seg.on{background:var(--accent);color:oklch(97% 0.01 70)}
+
+/* Ações raras e perigosas do álbum, longe do "+ Página". */
+.perigo{
+  display:flex;gap:9px;align-items:center;flex-wrap:wrap;
+  margin-top:18px;padding-top:14px;border-top:1px solid oklch(90% 0.02 55);
+}
+.perigo-acoes{display:flex;gap:9px;margin-left:auto}
+/* nowrap junto: sem ele o `text-overflow` não age, e um e-mail comprido
+   quebra em duas linhas e é cortado a seco na borda. */
+.conta{font-size:12px;color:var(--ink-faint);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 /* ─────────── stage / book ─────────── */
 .stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 8px}
 .viewport{
@@ -269,18 +295,18 @@ html.solo .viewport{overflow:hidden}
 .hint{font-size:11.5px;color:var(--ink-faint);text-align:center;line-height:1.5}
 .hint kbd{font-family:var(--sans);background:oklch(94% 0.015 55);border-radius:4px;padding:1px 5px;font-size:10.5px}
 
-/* ─────────── aba dos lugares ───────────
-   Vive FORA do `.book`, então nada aqui leva contra-escala: `--scale` não
+/* ─────────── painéis (mapa e notas) ───────────
+   Vivem FORA do `.book`, então nada aqui leva contra-escala: `--scale` não
    alcança este elemento e `font-size` vale o que diz. Rola por dentro
    porque o `body` é `overflow:hidden` — o que vazasse daqui sumiria. */
-.mapview{
+.painel{
   flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
   padding:4px max(14px,env(safe-area-inset-right,0px))
           calc(18px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
 }
-.mapview .wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:9px}
-.mapview h2{font-family:var(--serif);font-size:19px;font-weight:600;margin:8px 0 2px;text-align:center}
-.mapview .lead{font-size:12.5px;font-style:italic;color:var(--ink-soft);text-align:center;
+.painel .wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:9px}
+.painel h2{font-family:var(--serif);font-size:19px;font-weight:600;margin:8px 0 2px;text-align:center}
+.painel .lead{font-size:12.5px;font-style:italic;color:var(--ink-soft);text-align:center;
   margin:0 0 6px;line-height:1.5}
 .lugar-item{
   display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);
@@ -296,14 +322,17 @@ html.solo .viewport{overflow:hidden}
 }
 .lugar-mini img,.lugar-mini video{width:100%;height:100%;object-fit:cover;display:block}
 .lugar-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
-.lugar-nome{font-family:var(--serif);font-size:15px;font-weight:600;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* O selo da nota fica FORA do texto que trunca: dentro do contêiner com
+   reticências ele era cortado junto com o nome num celular estreito. */
+.lugar-nome{display:flex;align-items:center;gap:5px;min-width:0;
+  font-family:var(--serif);font-size:15px;font-weight:600}
+.lugar-nome-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lugar-cap{font-size:12.5px;font-style:italic;color:var(--ink-soft);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lugar-dt{font-size:11.5px;color:var(--ink-faint);letter-spacing:.06em}
-.mapview .vazio{text-align:center;color:var(--ink-soft);font-style:italic;
+.painel .vazio{text-align:center;color:var(--ink-soft);font-style:italic;
   font-size:13.5px;line-height:1.65;padding:30px 12px}
-.mapview .resto{text-align:center;font-size:12px;color:var(--ink-faint);padding:10px 0 2px}
+.painel .resto{text-align:center;font-size:12px;color:var(--ink-faint);padding:10px 0 2px}
 
 /* ── o mapa ── */
 .mapa-canvas{
@@ -383,8 +412,9 @@ html.solo .viewport{overflow:hidden}
   color:oklch(72% 0.05 35);font-size:11px}
 .pop-item-mini img,.pop-item-mini video{width:100%;height:100%;object-fit:cover;display:block}
 .pop-item-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
-.pop-item-nome{font-family:var(--serif);font-size:13px;font-weight:600;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop-item-nome{display:flex;align-items:center;gap:5px;min-width:0;
+  font-family:var(--serif);font-size:13px;font-weight:600}
+.pop-item-nome-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pop-item-cap{font-size:11.5px;font-style:italic;color:var(--ink-soft);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -411,6 +441,58 @@ html.solo .viewport{overflow:hidden}
 .place-status{flex:1;min-width:0;font-size:12px;color:var(--ink-faint);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .place-row .btn{font-size:12px;padding:5px 10px;flex:0 0 auto}
+
+/* ── a linha de um lugar, com nota ──
+   Não é mais um <button> como no mapa: passou a ter controles DENTRO dela, e
+   botão dentro de botão não é HTML válido nem clica direito. A parte que
+   navega virou o `.lugar-abrir`. */
+.lugar-linha{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  background:var(--paper);border:1px solid oklch(88% 0.02 55);border-radius:12px;
+  padding:9px 13px 9px 9px;box-shadow:0 2px 8px oklch(45% 0.05 40 / .10);
+}
+.lugar-abrir{
+  flex:1 1 170px;min-width:0;display:flex;align-items:center;gap:12px;
+  background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;
+}
+.lugar-abrir:hover .lugar-nome{color:var(--accent)}
+.media{
+  flex:0 0 auto;font-family:var(--serif);font-size:18px;font-weight:600;color:var(--accent);
+  line-height:1;padding:0 2px;
+}
+.media.vazia{color:var(--ink-faint);font-size:13px;font-style:italic}
+/* `flex:1 0 100%` joga a fileira para uma linha própria sempre: com o nome e a
+   média na mesma linha, cinco estrelas não cabem num celular de 280px. */
+.notas-row{
+  flex:1 0 100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  border-top:1px solid oklch(93% 0.015 55);padding-top:7px;margin-top:1px;
+}
+.estrelas{display:flex;gap:2px;flex:0 0 auto}
+/* O SVG da estrela mede 1em, então quem manda no tamanho é o `font-size` —
+   é o que deixa a mesma marcação servir para o controle e para o selo. */
+.estrela{
+  display:flex;align-items:center;justify-content:center;width:26px;height:26px;
+  background:none;border:none;padding:0;cursor:pointer;line-height:1;font-size:18px;
+  color:oklch(86% 0.02 60);transition:color .15s,transform .15s;
+}
+.estrela.on{color:oklch(74% 0.14 78)}
+.estrela:hover{transform:scale(1.14)}
+.outra{font-size:12px;color:var(--ink-soft);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* O selo da nota, para o lugar levar a média aonde quer que ele apareça. */
+.nota-mini{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;
+  font-size:12px;font-weight:700;color:oklch(64% 0.13 78);white-space:nowrap}
+
+/* Por que ordenar. Fica acima da lista, e a escolha é de cada aparelho. */
+.ordem{display:flex;justify-content:center;gap:4px;margin:2px 0 4px}
+.ord{
+  font-family:var(--sans);font-size:12.5px;color:var(--ink-soft);background:none;
+  border:none;border-radius:99px;padding:5px 11px;cursor:pointer;white-space:nowrap;
+  transition:background .18s,color .18s;
+}
+.ord:hover{background:oklch(94% 0.02 50);color:var(--ink)}
+.ord.on{background:oklch(92% 0.03 45);color:var(--ink);font-weight:700}
 
 /* ─────────── modais ─────────── */
 .scrim{
@@ -492,7 +574,10 @@ html.solo .viewport{overflow:hidden}
 /* O mesmo vale para o rótulo do "+ Página": com o botão da aba dos lugares
    a barra ganhou uma peça, e a 280px o conjunto passou a estourar — que,
    com `body{overflow:hidden}`, é sumir da tela, não rolar. O "+" basta. */
-@media (max-width:430px){ #sync-txt,.btn-label{display:none} }
+@media (max-width:430px){
+  #sync-txt,.btn-label{display:none}
+  .seg{font-size:12px;padding:6px 8px}
+}
 .sync .led{width:6px;height:6px;border-radius:50%;background:oklch(72% 0.12 150);flex:0 0 auto}
 .sync.saving .led{background:oklch(78% 0.12 80);animation:blink 1s ease-in-out infinite}
 .sync.bad{color:oklch(52% 0.12 25)}
@@ -514,9 +599,20 @@ html.solo .viewport{overflow:hidden}
    tem 844px de largura e não casaria com nenhum corte por tamanho, mas o dedo
    continua sendo o mesmo dedo. */
 @media (pointer:coarse){
+  /* A barra de cima é a navegação principal agora que há três vistas; deixá-la
+     em 29px ao lado de alvos de 44 seria incoerente. Cresce a linha inteira,
+     não só o segmento, senão o "+" e o "···" ficariam menores que as abas. */
+  .seg,.tools .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+
   .place-row .btn,.pick-acoes .btn{
     min-height:44px;display:inline-flex;align-items:center;justify-content:center;
   }
+  /* Cinco estrelas de 44px somam 220px; a 280px sobram 226 dentro do cartão,
+     então o vão entre elas some para caberem. O desenho continua com 18px. */
+  .estrelas{gap:0}
+  .estrela{width:44px;height:44px}
+  /* O painel rola, então crescer aqui não custa altura do livro. */
+  .ord{min-height:44px;display:inline-flex;align-items:center}
   .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:20px}
 
   /* ── alvo dentro do livro ──
@@ -565,6 +661,9 @@ html.solo .viewport{overflow:hidden}
    tela baixa logo abaixo: tudo que não é o livro se aperta. */
 @media (pointer:coarse) and (max-height:500px){
   .dot,.dot.on,.dot:hover{width:32px;height:32px}
+  /* A barra também: 44px na barra e 44px na régua custavam juntos 11% do
+     livro deitado, e é justamente ali que ele é menor. */
+  .seg,.tools .btn{min-height:36px}
 }
 
 /* ─────────── tela estreita ───────────
@@ -577,10 +676,11 @@ html.solo .viewport{overflow:hidden}
   .brand-label{display:none}          /* o título já está na capa */
   .tools{gap:6px}
   .btn{font-size:12.5px;padding:6px 11px}
+  .seg{font-size:12.5px;padding:6px 10px}
   .sync{font-size:11px}
 
   .stage{padding:0}
-  .mapview h2{font-size:17.5px}
+  .painel h2{font-size:17.5px}
   .lugar-item{gap:10px;padding:8px 11px 8px 8px}
   .lugar-mini{width:46px;height:46px}
 
@@ -631,10 +731,13 @@ html.solo .viewport{overflow:hidden}
   <div class="brand"><span class="heart"></span><span class="brand-label">Nosso Álbum</span></div>
   <div class="tools">
     <div class="sync" id="sync" hidden><span class="led"></span><span id="sync-txt">sincronizado</span></div>
-    <button class="btn" id="btn-view" title="Ver o mapa dos lugares">mapa</button>
+    <div class="segs" id="segs">
+      <button class="seg on" type="button" data-view="livro">livro</button>
+      <button class="seg" type="button" data-view="mapa">mapa</button>
+      <button class="seg" type="button" data-view="notas">notas</button>
+    </div>
     <button class="btn" id="btn-add">+ <span class="btn-label">Página</span></button>
-    <button class="btn ghost" id="btn-clear">limpar</button>
-    <button class="btn ghost" id="btn-logout" hidden>sair</button>
+    <button class="btn ghost" id="btn-more" type="button" title="O álbum" aria-label="O álbum">···</button>
   </div>
 </header>
 
@@ -671,14 +774,21 @@ html.solo .viewport{overflow:hidden}
   <button class="arrow next" id="btn-next" aria-label="Próxima página">›</button>
 </div>
 
-<section class="mapview" id="mapview" hidden>
+<section class="painel" id="mapview" hidden>
   <div class="wrap">
-    <h2>Nossos lugares</h2>
+    <h2>No mapa</h2>
     <!-- O mapa fica FORA do elemento que é reescrito: o Leaflet guarda uma
          referência ao contêiner, e um innerHTML na sincronização o arrancaria
          debaixo dele. Só a lista é repintada. -->
     <div class="mapa-canvas" id="mapa-canvas" hidden></div>
     <div id="mapa-lista"></div>
+  </div>
+</section>
+
+<section class="painel" id="notasview" hidden>
+  <div class="wrap">
+    <h2>Nossos lugares</h2>
+    <div id="notas-lista"></div>
   </div>
 </section>
 
@@ -752,12 +862,23 @@ html.solo .viewport{overflow:hidden}
 <!-- editor de capa -->
 <div class="scrim" id="scrim-cover">
   <div class="modal">
-    <h2>Editar capa</h2>
+    <h2>O álbum</h2>
     <div class="field"><label for="cv-title">Título</label><input type="text" id="cv-title" maxlength="60"></div>
     <div class="field"><label for="cv-sub">Subtítulo</label><input type="text" id="cv-sub" maxlength="120"></div>
     <div class="modal-actions">
       <button class="btn ghost" id="cv-cancel">cancelar</button>
       <button class="btn primary" id="cv-save">salvar</button>
+    </div>
+    <!-- "limpar" morava colado no "+ Página", a 6px dele num celular de
+         280px, e apaga o álbum inteiro. Aqui embaixo ele continua alcançável
+         e para de ser vizinho do botão mais usado — e a barra ganha a largura
+         de que o controle de três vistas precisava. -->
+    <div class="perigo">
+      <span class="conta" id="conta-eu" hidden></span>
+      <span class="perigo-acoes">
+        <button class="btn ghost" id="btn-logout" type="button" hidden>sair da conta</button>
+        <button class="btn ghost danger" id="btn-clear" type="button">limpar o álbum</button>
+      </span>
     </div>
   </div>
 </div>
@@ -843,6 +964,32 @@ const ROW_ID = 'main';
 // Identifica esta aba para o realtime ignorar o eco das gravações próprias.
 const CLIENT_ID = Math.random().toString(36).slice(2);
 const LS_FLIPPED = LS_PREFIX + 'pagina';
+
+/* ═══════════════ quem é você ═══════════════
+   Até aqui o álbum nunca precisou distinguir as duas pessoas. O `updated_by`
+   que viaja na linha é o CLIENT_ID, e ele identifica a ABA — serve para
+   ignorar o eco da própria gravação, não para dizer de quem é uma nota.
+
+   `EU` é o id da conta no Supabase: o mesmo nos dois aparelhos de quem entrou
+   com o mesmo e-mail, e diferente entre vocês dois. É só ele que vai para o
+   jsonb; o e-mail fica na sessão, para mostrar na tela, e nunca é gravado. */
+let EU = null;
+const LS_EU = LS_PREFIX + 'eu';
+
+/* Um id por NAVEGADOR, para o modo local — onde não há conta, e também não há
+   com quem dividir o álbum. Serve ainda de rede de segurança se a sessão
+   chegar sem usuário: é melhor uma nota atribuída ao navegador do que uma
+   exceção no meio do boot. */
+function euDesteNavegador() {
+  try {
+    let v = localStorage.getItem(LS_EU);
+    if (!v) { v = 'n' + Math.random().toString(36).slice(2, 10); localStorage.setItem(LS_EU, v); }
+    return v;
+  } catch (e) { return 'anon'; }
+}
+
+// Separada da sessão de propósito: assim dá para verificar sem ter conta.
+const idDaSessao = ses => (ses && ses.user && ses.user.id) || euDesteNavegador();
 
 /* ═══════════════ armazenamento ═══════════════
    Dois back-ends com a MESMA interface (init/loadMeta/saveMeta/preload/
@@ -1202,9 +1349,10 @@ function rebuild() {
   // só era chamado em resize/orientationchange — e uma página que chega pela
   // sincronização não dispara nenhum dos dois.
   fit();
-  // Uma foto que chega da outra pessoa com o mapa aberto tem que aparecer
+  // Uma foto que chega da outra pessoa com um painel aberto tem que aparecer
   // nele: `rebuild()` é o caminho por onde `pullRemote()` passa.
   if (VIEW === 'mapa') renderMapa();
+  else if (VIEW === 'notas') renderNotas();
 }
 
 /* Atualiza um slot sem recriar o livro inteiro (evita piscar a imagem). */
@@ -1543,26 +1691,31 @@ window.addEventListener('orientationchange', () => setTimeout(fit, 120));
    Esconder por atributo `hidden`, não por classe: o
    `[hidden]{display:none !important}` lá de cima venceria qualquer `display`
    de autor, então classe e atributo brigariam. */
+const VISTAS = ['livro', 'mapa', 'notas'];
 let VIEW = 'livro';
 
 function setView(v) {
-  if (v === VIEW) return;
+  if (v === VIEW || !VISTAS.includes(v)) return;
   VIEW = v;
   const livro = v === 'livro';
   // Trocar de aba é a quinta maneira de um vídeo sair de vista (as outras
   // quatro são as que mudam de página) — sem isto o som continua tocando.
   pauseVideos();
-  $('#stage').hidden   = !livro;   // as setas são FILHAS do palco e vão junto
-  $('#footer').hidden  = !livro;   // o rodapé é irmão: precisa do seu próprio
-  $('#mapview').hidden = livro;
-  $('#btn-add').hidden = $('#btn-clear').hidden = !livro;   // agem sobre o livro
-  const b = $('#btn-view');
-  b.textContent = livro ? 'mapa' : 'livro';
-  b.title = livro ? 'Ver o mapa dos lugares' : 'Voltar ao álbum';
-  if (livro) fit();                // o palco voltou a ter tamanho
-  else renderMapa();
+  $('#stage').hidden     = !livro;   // as setas são FILHAS do palco e vão junto
+  $('#footer').hidden    = !livro;   // o rodapé é irmão: precisa do seu próprio
+  $('#mapview').hidden   = v !== 'mapa';
+  $('#notasview').hidden = v !== 'notas';
+  $('#btn-add').hidden   = !livro;   // age sobre o livro
+  document.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (livro) fit();                  // o palco voltou a ter tamanho
+  else if (v === 'mapa') renderMapa();
+  else renderNotas();
 }
-$('#btn-view').onclick = () => setView(VIEW === 'livro' ? 'mapa' : 'livro');
+$('#segs').addEventListener('click', e => {
+  const b = e.target.closest('.seg');
+  if (b) setView(b.dataset.view);
+});
+$('#btn-more').onclick = openCover;
 
 /* ── carregar o Leaflet ──
    É a terceira coisa remota do app (as outras duas são as fontes e o
@@ -1648,10 +1801,28 @@ function agruparPontos(itens, zoom) {
   return grupos;
 }
 
+/* A nota é por LUGAR e o mapa trabalha por FOTO, então ele precisa de uma
+   consulta: chave do lugar -> média. É montada uma vez por renderização, não
+   por pino — `agruparLugares()` varre o álbum inteiro, e chamá-la dentro do
+   laço dos pinos seria quadrático. */
+let mediasNoMapa = new Map();
+const mediasPorChave = () =>
+  new Map(agruparLugares().map(g => [g.chave, mediaDe(notasDoLugar(g))]));
+
+function mediaDoSlot(s) {
+  if (!s.place) return null;
+  const m = mediasNoMapa.get(chaveLugar(s.place.name));
+  return typeof m === 'number' ? m : null;
+}
+
+const seloNota = m => m === null ? '' :
+  `<span class="nota-mini">${SVG_ESTRELA}${fmtMedia(m)}</span>`;
+
 let mapa = null, camadaPinos = null, mapaAssinatura = '', pontosNoMapa = [];
 
 function renderMapa() {
   const d = coletarLugares();
+  mediasNoMapa = mediasPorChave();
   const nada = !d.comPonto.length && !d.semPonto.length;
   pintarLista(d, !nada);
   if (nada) return;                    // álbum sem lugar nenhum não puxa o CDN
@@ -1718,7 +1889,10 @@ function popupGrupoHTML(itens) {
       <button class="pop-item" data-ir="${pi}">
         <span class="pop-item-mini">${miniLugar(s)}</span>
         <span class="pop-item-txt">
-          <span class="pop-item-nome">${esc(s.place.name)}</span>
+          <span class="pop-item-nome">
+            <span class="pop-item-nome-txt">${esc(s.place.name)}</span>
+            ${seloNota(mediaDoSlot(s))}
+          </span>
           <span class="pop-item-cap">${esc(s.caption || s.date || `página ${pi + 1}`)}</span>
         </span>
       </button>`).join('')}</div>
@@ -1727,9 +1901,11 @@ function popupGrupoHTML(itens) {
 
 function popupHTML(pi, s) {
   const media = !!(s.photo && urlCache.get(s.photo));
+  const nota = mediaDoSlot(s);
   return `<div class="pop">
     ${media ? `<div class="pop-mini">${miniLugar(s)}</div>` : ''}
     <div class="pop-nome">${esc(s.place.name)}</div>
+    ${nota === null ? '' : `<div class="pop-dt">${seloNota(nota)}</div>`}
     ${s.caption ? `<div class="pop-cap">${esc(s.caption)}</div>` : ''}
     ${s.date ? `<div class="pop-dt">${esc(s.date)}</div>` : ''}
     <button class="btn" data-ir="${pi}">ver no álbum</button>
@@ -1760,7 +1936,8 @@ function pintarLista(d, comMapa) {
       <button class="lugar-item" data-page="${pi}" data-slot="${si}">
         <span class="lugar-mini">${miniLugar(s)}</span>
         <span class="lugar-txt">
-          <span class="lugar-nome">${esc(s.place.name)}</span>
+          <span class="lugar-nome"><span class="lugar-nome-txt">${esc(s.place.name)}</span>${
+            seloNota(mediaDoSlot(s))}</span>
           ${s.caption ? `<span class="lugar-cap">${esc(s.caption)}</span>` : ''}
           <span class="lugar-dt">${esc(s.date || `página ${pi + 1}`)}</span>
         </span>
@@ -1793,6 +1970,182 @@ function irParaFoto(pi) {
   if (SOLO) jumpToFace(k);
   else goTo(clamp(k % 2 ? (k + 1) / 2 : k / 2, 0, sheets));
 }
+
+/* ═══════════════ os lugares, agrupados ═══════════════
+   O mapa trabalha por SLOT: cada foto é um pino. Aqui é por LUGAR — várias
+   fotos de Paris são uma linha só. São agregações diferentes de propósito.
+
+   `place.name` é texto livre, então não existe entidade "lugar": quem dá
+   identidade é a chave normalizada. Sem acento e em minúsculas, "Paris",
+   "paris " e "PARÍS" viram a mesma linha; "Paris, França" continua sendo
+   outra, porque é outro nome — e às vezes é isso mesmo que se quer. */
+const chaveLugar = nome => String(nome || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .trim().toLowerCase().replace(/\s+/g, ' ');
+
+function agruparLugares() {
+  const porChave = new Map();
+  album.pages.forEach((p, pi) => p.slots.forEach((s, si) => {
+    const nome = s.place && s.place.name;
+    const chave = chaveLugar(nome);
+    if (!chave) return;
+    let g = porChave.get(chave);
+    if (!g) { g = { chave, fotos: [], grafias: new Map() }; porChave.set(chave, g); }
+    g.fotos.push({ pi, si, s });
+    g.grafias.set(nome, (g.grafias.get(nome) || 0) + 1);
+  }));
+
+  const lista = [...porChave.values()];
+  lista.forEach(g => {
+    // A grafia exibida é a mais frequente. Empate fica com a que apareceu
+    // primeiro, porque o Map preserva a ordem de inserção.
+    let melhor = '', max = -1;
+    g.grafias.forEach((n, nome) => { if (n > max) { max = n; melhor = nome; } });
+    g.nome = melhor;
+    g.comPonto = g.fotos.some(f => temPonto(f.s));
+    // A miniatura é a da primeira foto que TEM mídia resolvida: um lugar
+    // escrito num slot vazio não deve deixar a linha sem imagem se outra foto
+    // do mesmo lugar tiver uma.
+    g.capa = g.fotos.find(f => f.s.photo && urlCache.get(f.s.photo)) || g.fotos[0];
+    delete g.grafias;
+  });
+  // Por ora, os mais visitados primeiro. Na etapa da nota isto passa a ser a
+  // média.
+  return lista.sort((a, b) => b.fotos.length - a.fotos.length ||
+    a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/* ── as notas ──
+   Ficam no próprio `place`, e não numa coluna nova, porque uma coluna exigiria
+   `alter table` rodado à mão no painel — e o `saveMeta()` faz upsert com um
+   conjunto FIXO de colunas: enquanto ela não existisse, nada salvaria, nem
+   legenda nem foto. Aqui não há SQL nenhum e o jsonb já aceita o campo.
+
+   O preço é a desnormalização: um lugar mora em vários slots, então dar nota
+   escreve em todos eles. O que segura a consistência não é um lock — é a
+   linha ÚNICA do álbum, gravada de uma vez só. Não existe gravação parcial. */
+
+// Junta as notas de todos os slots do lugar. Elas deveriam ser idênticas; se
+// uma foto entrou depois da nota, ela vem sem — e a fusão preenche a lacuna.
+const notasDoLugar = g => Object.assign({}, ...g.fotos.map(f => (f.s.place && f.s.place.notas) || {}));
+
+function mediaDe(notas) {
+  const vs = Object.values(notas).filter(n => typeof n === 'number' && n >= 1 && n <= 5);
+  return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
+}
+
+// 4 vira "4"; 4.5 vira "4,5". Vírgula, não ponto.
+const fmtMedia = m => (Math.round(m * 10) / 10).toFixed(m % 1 ? 1 : 0).replace('.', ',');
+
+function darNota(chave, n) {
+  if (!EU) return;
+  let mudou = false;
+  album.pages.forEach(p => p.slots.forEach(s => {
+    if (!s.place || chaveLugar(s.place.name) !== chave) return;
+    const notas = Object.assign({}, s.place.notas);
+    if (n === null) { if (EU in notas) { delete notas[EU]; mudou = true; } }
+    else if (notas[EU] !== n) { notas[EU] = n; mudou = true; }
+    // Sem nota nenhuma, o campo sai — jsonb limpo, e um lugar sem nota não
+    // carrega um objeto vazio para sempre.
+    if (Object.keys(notas).length) s.place.notas = notas;
+    else delete s.place.notas;
+  }));
+  if (!mudou) return;
+  save();
+  renderNotas();
+}
+
+const SVG_ESTRELA = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">' +
+  '<path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9z"/></svg>';
+
+// Estrela desenhada, não o caractere "★": em boa parte dos Androids ele vira
+// emoji colorido — o mesmo motivo pelo qual o play é um triângulo de borda.
+const estrelasHTML = (chave, minha) => `<div class="estrelas" data-chave="${esc(chave)}"` +
+  ` role="group" aria-label="Sua nota">` +
+  [1, 2, 3, 4, 5].map(n => `<button class="estrela${minha >= n ? ' on' : ''}" type="button"` +
+    ` data-n="${n}" aria-label="${n} de 5"${minha === n ? ' aria-pressed="true"' : ''}>` +
+    `${SVG_ESTRELA}</button>`).join('') + `</div>`;
+
+/* Como ordenar é preferência de cada aparelho, igual à página aberta: fica no
+   localStorage e nunca vai para a nuvem. */
+const ORDENS = {
+  nota:  (a, b) => (a.media === null) - (b.media === null) || (b.media || 0) - (a.media || 0) ||
+                   b.fotos.length - a.fotos.length || a.nome.localeCompare(b.nome, 'pt-BR'),
+  fotos: (a, b) => b.fotos.length - a.fotos.length || a.nome.localeCompare(b.nome, 'pt-BR'),
+  nome:  (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'),
+};
+const ROTULO_ORDEM = { nota: 'nota', fotos: 'fotos', nome: 'nome' };
+const LS_ORDEM = LS_PREFIX + 'ordem';
+let ORDEM = 'nota';
+try { if (ORDENS[localStorage.getItem(LS_ORDEM)]) ORDEM = localStorage.getItem(LS_ORDEM); } catch (e) {}
+
+function renderNotas() {
+  const lugares = agruparLugares();
+  const box = $('#notas-lista');
+  if (!lugares.length) {
+    box.innerHTML = `<div class="vazio">nenhum lugar ainda.<br>
+      escreva onde uma foto foi tirada e ela aparece aqui.</div>`;
+    return;
+  }
+  lugares.forEach(g => { g.notas = notasDoLugar(g); g.media = mediaDe(g.notas); });
+  // Na ordem por nota, quem não tem nota vai para o FIM — daí a comparação ser
+  // (a === null) - (b === null), e não o contrário: `true - false` é 1, e 1
+  // manda `a` para depois.
+  lugares.sort(ORDENS[ORDEM] || ORDENS.nota);
+
+  const fotos = lugares.reduce((n, g) => n + g.fotos.length, 0);
+  box.innerHTML = `<p class="lead">${lugares.length === 1 ? 'um lugar' : lugares.length + ' lugares'}` +
+    ` · ${fotos === 1 ? 'uma foto' : fotos + ' fotos'}</p>` +
+    `<div class="ordem">${Object.keys(ORDENS).map(k =>
+      `<button class="ord${k === ORDEM ? ' on' : ''}" type="button" data-ord="${k}">` +
+      `${ROTULO_ORDEM[k]}</button>`).join('')}</div>` +
+    lugares.map(g => {
+      const minha = g.notas[EU];
+      const outras = Object.keys(g.notas).filter(k => k !== EU).map(k => g.notas[k]);
+      return `
+      <div class="lugar-linha">
+        <button class="lugar-abrir" type="button" data-page="${g.capa.pi}">
+          <span class="lugar-mini">${miniLugar(g.capa.s)}</span>
+          <span class="lugar-txt">
+            <span class="lugar-nome"><span class="lugar-nome-txt">${esc(g.nome)}</span></span>
+            <span class="lugar-cap">${g.fotos.length === 1 ? 'uma foto' : g.fotos.length + ' fotos'}</span>
+            ${g.comPonto ? '' : '<span class="lugar-dt">sem ponto no mapa</span>'}
+          </span>
+        </button>
+        <span class="media${g.media === null ? ' vazia' : ''}" title="nota final">${
+          g.media === null ? 'sem nota' : fmtMedia(g.media)}</span>
+        <div class="notas-row">
+          ${estrelasHTML(g.chave, minha || 0)}
+          <span class="outra">${outras.length
+            ? 'a outra nota: ' + outras.join(' e ')
+            : (minha ? 'esperando a outra nota' : 'ninguém deu nota ainda')}</span>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+$('#notas-lista').addEventListener('click', e => {
+  const ord = e.target.closest('.ord');
+  if (ord) {
+    ORDEM = ord.dataset.ord;
+    try { localStorage.setItem(LS_ORDEM, ORDEM); } catch (err) {}
+    renderNotas();
+    return;
+  }
+  const est = e.target.closest('.estrela');
+  if (est) {
+    const chave = est.closest('.estrelas').dataset.chave;
+    const n = +est.dataset.n;
+    // Tocar de novo na mesma estrela tira a nota — é como se desfaz sem um
+    // botão extra em cada linha.
+    const g = agruparLugares().find(x => x.chave === chave);
+    const minha = g && notasDoLugar(g)[EU];
+    darNota(chave, minha === n ? null : n);
+    return;
+  }
+  const abrir = e.target.closest('.lugar-abrir');
+  if (abrir) irParaFoto(+abrir.dataset.page);
+});
 
 /* ═══════════════ interações no livro ═══════════════ */
 $('#book').addEventListener('click', e => {
@@ -2347,9 +2700,18 @@ async function hydratePhotos() {
       return;
     }
     $('#btn-logout').hidden = false;
+    // Depois do gate a sessão existe; a de antes dele podia ser nula.
+    const ses = await DB.session();
+    EU = idDaSessao(ses);
+    const email = ses && ses.user && ses.user.email;
+    if (email) {
+      $('#conta-eu').textContent = 'conectado como ' + email;
+      $('#conta-eu').hidden = false;
+    }
     setSync('ok', 'sincronizado');
   } else {
     await DB.init();
+    EU = euDesteNavegador();
   }
 
   let saved = null;
