@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## O que é
 
 Álbum de fotos e vídeos de casal: um livro folheável em 3D, para duas pessoas,
-sincronizado entre aparelhos. **Todo o app é o `index.html`** (~1720 linhas: CSS,
+sincronizado entre aparelhos. **Todo o app é o `index.html`** (~2340 linhas: CSS,
 HTML e JS num arquivo só). Não há build, bundler, dependências, `package.json` nem
 testes automatizados. Editar o arquivo e recarregar é o ciclo de desenvolvimento
 inteiro.
@@ -23,16 +23,39 @@ Não existe build, lint nem suíte de testes — não invente um.
 
 ```bash
 # rodar local (qualquer servidor estático serve; evite file://, a auth do Supabase estranha)
-python -m http.server 8000
+python -m http.server 8000      # a 8000 costuma JÁ estar ocupada por uma instância antiga
 vercel dev                      # alternativa: aplica também os headers do vercel.json
 
 # publicar (repositório é LOCAL, sem remote — o deploy é pela CLI, não por git push)
-vercel --prod
+vercel --prod --yes
 ```
 
 Para inspecionar o livro localmente **sem passar pela tela de login**, apague o valor
 de `SUPABASE_URL` numa cópia do arquivo: isso liga o modo local (IndexedDB), com dados
-separados dos de produção. Não commite essa alteração.
+separados dos de produção. Não commite essa alteração. Servir as duas versões em
+rotas diferentes de um servidor de teste, mantendo a cópia só em memória, evita de
+vez o risco de commitar o `SUPABASE_URL` vazio.
+
+### Confira o deploy pelo domínio, não pela saída do CLI
+
+A CLI está instalada e no PATH (um hook de início de sessão afirma o contrário —
+ignore). O que ela imprime ao terminar é **enganoso**: mesmo num deploy que já foi
+para produção, a saída ainda sugere `vercel deploy --prod` com o rótulo *"Promote to
+production"*. Confirme de duas formas:
+
+```bash
+vercel inspect <url-do-deploy>        # tem que dizer  target: production
+```
+
+e depois buscando o **domínio público** e comparando com o arquivo local. Os aliases
+não são intercambiáveis:
+
+- `https://us-teal-three.vercel.app` — é este que as pessoas usam, responde 200
+- `https://us-rthlls-projects.vercel.app` — responde **302**, tem proteção de
+  deployment; não serve para verificar nada
+
+Um `grep` por uma constante que acabou de mudar (`MAX_VIDEO_MB`, por exemplo) prova
+que o domínio está mesmo servindo o commit novo.
 
 ## Arquitetura
 
@@ -52,6 +75,28 @@ de armazenamento, implemente nos dois** ou o modo local quebra silenciosamente.
 Metadados do álbum inteiro numa **única linha** (`album`, `id = 'main'`), com as
 páginas em `jsonb` no mesmo formato que o app usa em memória. Mídia num bucket
 **privado** (`fotos`, que guarda vídeo também), servida por URL assinada de 24 h.
+
+Uma página é `{ slots: [ …4… ] }` (`SLOTS_PER_PAGE`) e um slot é
+`{ photo, caption, date, place }`. O `jsonb` **não tem schema**: acrescentar um campo
+ao slot não custa migração nenhuma no banco, mas as linhas já gravadas chegam sem
+ele. Quem ler o campo novo tem que tolerar `undefined` como vazio, exatamente como um
+id sem ponto é tratado como foto.
+
+`place` é `null` ou `{ name, lat, lon }`, e `lat`/`lon` são `null` até alguém marcar
+o ponto no mapa. **O nome é o dado principal; a coordenada é enriquecimento** — é o
+que mantém o campo útil quando o mapa não carrega. `lugarSalvo()` é quem aplica as
+duas regras: apagar o nome descarta o lugar inteiro, editar o nome preserva a
+coordenada (senão corrigir um acento perderia o pino).
+
+A `origem` que `lugarSalvo()` recebe é o **`editing`**, não o slot: é no `editing`
+que o escolhedor de ponto deixa `lat`/`lon` enquanto o modal está aberto, e é de lá
+que o "tirar" os apaga. Ler do slot desfaria as duas coisas no salvar.
+
+Lugar e data são renderizados juntos na **mesma** linha `.dt` do slot, por
+`linhaData()`. Ela já é uma linha só com reticências, então o lugar não rouba altura
+da foto — uma quarta linha no slot roubaria. `faceHTML()` e `refreshSlot()` chamam as
+duas o mesmo helper de propósito: eles montam esse texto em dois lugares e divergiam
+na primeira mudança.
 
 ### A identidade da mídia é o id
 
@@ -74,6 +119,114 @@ Realtime pelo canal `album-live`; o eco da própria gravação é ignorado compa
 `payload.new.updated_by` com `CLIENT_ID`. Mudança remota que chega com um modal
 aberto fica em `pendingRemote` e só é aplicada ao fechar, para não trocar o conteúdo
 debaixo de um formulário.
+
+### Duas vistas
+
+`VIEW` é `'livro'` ou `'mapa'`, e `setView()` é o único lugar que troca. Não há
+rota nem histórico: a vista é transiente e o app sempre nasce no livro.
+
+O que `setView()` precisa acertar, e por quê:
+
+- Esconde por **atributo `hidden`**, não por classe — o
+  `[hidden]{display:none !important}` derrotaria qualquer `display` de autor.
+- As setas são **filhas do `#stage`** e somem junto com ele, mesmo sendo
+  `position:fixed` no celular. O **rodapé é irmão** e precisa do seu próprio.
+- `#btn-add` e `#btn-clear` agem sobre o livro: somem na outra vista. Isso não é
+  só arrumação — a 280px, com o botão da aba somado, os botões chegavam a 283px
+  e saíam da tela (com `body{overflow:hidden}`, sumir, não rolar). É a mesma
+  razão do `.btn-label` do "+ Página" cair em `max-width:430px`.
+- Chama `fit()` ao voltar e `pauseVideos()` sempre — veja as invariantes 3 e 6.
+
+### O mapa
+
+Leaflet 1.9 do CDN, **carregado sob demanda** por `garantirLeaflet()`: só quando a
+aba abre e só se algum slot tiver lugar. É a terceira coisa remota do app (as outras
+são as fontes e o `supabase-js`) e a única que o boot não paga. Os ladrilhos vêm do
+OpenStreetMap, com a atribuição que a licença exige, e passam por um
+`filter: sepia()` no `.leaflet-tile-pane` para entrarem na paleta do álbum.
+
+**Se o CDN não vier, a aba não morre**: `renderMapa()` cai para a lista, que passa a
+absorver também o que tem coordenada. É para isso que o nome do lugar é o dado
+principal e `lat`/`lon` são enriquecimento. A promessa é zerada no `catch` —
+sem isso, uma falha de rede no primeiro toque condenaria a aba até recarregar.
+
+Três coisas que não são óbvias:
+
+- **`mapa.invalidateSize()` é o espelho de `fit()`.** O contêiner passou a vida
+  `hidden`, então o Leaflet mediu zero, exatamente como o palco escondido. É chamado
+  ao desenhar e no `resize`.
+- **O contêiner do mapa vive FORA do elemento repintado.** `pintarLista()` reescreve
+  `#mapa-lista` por `innerHTML`; se o mapa morasse ali, a primeira sincronização
+  arrancaria o elemento debaixo do Leaflet, que guarda a referência.
+- **O reenquadramento só acontece quando o conjunto de pontos muda**
+  (`mapaAssinatura`). Reenquadrar a cada `renderMapa()` jogaria fora o zoom que a
+  pessoa acabou de dar — e `rebuild()` chama `renderMapa()` a cada mudança remota.
+
+O clique do popup **não sobe até o mapa** (o Leaflet corta a propagação), então o
+botão "ver no álbum" é ligado no evento `popupopen` — com `querySelectorAll`, porque
+o popup de um grupo tem um botão por foto.
+
+### Agrupar o que se sobrepõe
+
+`agruparPontos()` junta pontos por distância em **PIXELS**, não em graus, e é por isso
+que `desenharPinos()` está separada de `desenharMapa()`: o agrupamento depende do
+zoom, então ela também roda no `zoomend`.
+
+Um limiar em graus não serviria: no zoom de mundo, Paris e Roma são o mesmo lugar; no
+zoom de rua, duas fotos do mesmo quarteirão não são. O mesmo número em graus junta
+demais numa ponta e de menos na outra. `map.project(latlng, zoom)` dá a posição
+absoluta naquele zoom, então o resultado não muda conforme o mapa é panorâmicado.
+
+O grupo é ancorado no **primeiro** ponto, não no centroide: é sempre um lugar de
+verdade e evita a média errada de quem cruza a antimeridiana. Como o limiar
+(`PINO_JUNTO`, 50px) é pouco maior que o pino (46px), a diferença é invisível.
+
+**O popup do grupo tem que caber DENTRO do `.mapa-canvas`**, que corta o que sobra
+(`overflow:hidden`). O `autoPan` do Leaflet resolve um popup deslocado, mas não um
+popup mais alto que o próprio mapa — que era o caso no celular deitado, 263px de
+popup num mapa de 240px. Por isso o teto de `.pop-lista` acompanha a altura da tela
+(`min(212px, 26dvh)`), como o mapa acompanha (`clamp(240px, 56dvh, 520px)`).
+
+### Estilizar por cima do Leaflet
+
+Duas coisas fazem um override silenciosamente não valer — e ele **não some da
+folha**, só perde a disputa, então parece aplicado até alguém medir:
+
+1. **Ordem.** A folha do CDN é injetada em tempo de execução. Anexada no fim do
+   `<head>`, ela vem DEPOIS do `<style>` desta página e vence todo empate de
+   especificidade. Por isso `garantirLeaflet()` insere o `<link>` no **começo** do
+   `<head>`, com `insertBefore`, e não com `appendChild`.
+2. **`.leaflet-touch`.** Num aparelho de toque o Leaflet redefine borda, sombra,
+   tamanho e cantos da barra de zoom com um seletor mais específico. Toda regra
+   nossa sobre `.leaflet-bar` precisa da gêmea em `.leaflet-touch .leaflet-bar`.
+   O mesmo vale para a atribuição, que ele declara em
+   `.leaflet-container .leaflet-control-attribution`.
+
+Para conferir, meça o **valor computado**; ler a regra não diz quem ganhou. E
+cuidado ao inspecionar por CSSOM: a folha do CDN é cross-origin sem `crossorigin`,
+então `sheet.cssRules` **lança**, e um laço que engole a exceção pula a folha do
+Leaflet inteira — dando a impressão de que só as nossas regras existem.
+
+### Marcar o ponto
+
+Segunda instância do Leaflet (`mapaPick`), dentro do editor da foto. As duas montam
+a camada pela mesma `camadaOSM()`, para atribuição e `maxZoom` não divergirem.
+
+- **A mira fica parada no centro e o mapa desliza por baixo.** Num dedo isso é muito
+  mais preciso do que acertar e arrastar um pino de 40px.
+- **Não é um segundo `.scrim`.** `closeAll()` fecha todos os scrims de uma vez, então
+  um modal sobre o outro morreria aos pares no primeiro Escape. O escolhedor toma o
+  conteúdo do modal que já está aberto: `#dz` e `#ph-form` saem, `#pick` entra.
+- **Ele esconde o formulário inteiro, não só a drop-zone.** Com os campos embaixo, no
+  celular deitado o modal precisava rolar — e rolar com o dedo em cima do mapa
+  arrasta o mapa, não o modal. Sem o formulário, o modal não rola em nenhum dos
+  tamanhos apertados e "usar este ponto" fica sempre à vista.
+- **Onde o escolhedor abre**, em ordem: o ponto desta foto (zoom 12), senão a região
+  onde o álbum já acontece (`fitBounds` de todos os pontos), senão o mundo. A média
+  das coordenadas **não** serviria: entre Paris e Florianópolis ela cai no meio do
+  Atlântico.
+- As coordenadas são gravadas com **6 casas** (~10 cm). Mais que isso é ruído de
+  ponto flutuante que engorda o jsonb e muda `mapaAssinatura` à toa.
 
 ### O livro
 
@@ -108,6 +261,12 @@ localStorage e nunca vai para a nuvem — virar página não gera escrita remota
 3. **`fit()` tem que rodar sempre que a altura do rodapé puder mudar.** Ele é chamado
    no fim de `rebuild()` justamente por isso — `resize` e `orientationchange` sozinhos
    não cobrem uma página que chega pela sincronização.
+   O outro lado da moeda: ele mede `#stage.clientWidth/clientHeight` e **acredita no
+   que mediu**. Com o palco escondido ou de tamanho zero, as duas contas dão 0,
+   `--scale` desce para o piso (0.22) e o livro fica errado até o próximo `fit()`.
+   Por isso `fit()` **desiste quando a medida é zero** e `setView('livro')` o chama
+   de novo ao reexibir o palco. Os dois lados são necessários: sem a saída, um
+   `rebuild()` disparado pela sincronização com o mapa aberto já derrubaria a escala.
 
 4. **A régua de bolinhas fica em uma linha só** (`flex-wrap:nowrap` + rolagem
    horizontal). Se ela voltar a quebrar linha, o rodapé cresce, o palco encolhe e a
@@ -117,11 +276,27 @@ localStorage e nunca vai para a nuvem — virar página não gera escrita remota
    de uma janela; sem o clip a página vizinha aparece quando sobra espaço lateral.
 
 6. **Vídeo que sai de vista tem que pausar.** `pauseVideos()` é chamado em
-   `startFlip()`, `setHalf()`, `jumpToFace()` e no fim do arraste — os quatro
-   caminhos que mudam de página. Faltando um, o som continua tocando de uma
+   `startFlip()`, `setHalf()`, `jumpToFace()`, no fim do arraste — os quatro
+   caminhos que mudam de página — e em `setView()`, que é a quinta maneira de a
+   página inteira sair de vista. Faltando um, o som continua tocando de uma
    página que nem está na tela (em SOLO ela nem existe no viewport).
 
-7. **Depois do play, os controles nativos mandam no gesto.** O `pointerdown`
+7. **`hydratePhotos()` só apaga um id quando a resposta CHEGOU.** Ele zera o
+   `s.photo` que não resolveu, para um arquivo sumido do bucket não ficar pesando em
+   toda abertura. Mas o `preload` da nuvem é **uma chamada só para todas as mídias**:
+   se ela cai por rede, não se sabe nada sobre arquivo nenhum. Zerar ali faria a
+   próxima gravação — uma legenda, uma página nova — apagar do jsonb as referências
+   do álbum inteiro, com os arquivos ainda no bucket e nada apontando para eles.
+   Por isso a falha da chamada devolve `false` e **não limpa nada**; não limpar não
+   deixa slot quebrado, porque sem URL o `slotInner()` já cai no espaço vazio
+   sozinho e o carregamento seguinte tenta de novo.
+
+   O outro lado mora em `Cloud.preload()`, que precisa **lançar** em vez de devolver
+   uma lista torta: `data` ausente ou de tamanho diferente do pedido não é notícia
+   sobre os arquivos. O confronto de tamanho também protege o pareamento, que é
+   **por posição** — desalinhado, ele entregaria a URL de uma mídia para outra.
+
+8. **Depois do play, os controles nativos mandam no gesto.** O `pointerdown`
    do `#viewport` sai cedo em `video[controls]`, senão arrastar a barra de tempo
    vira a página ao soltar. O corte é em `[controls]` de propósito: enquanto o
    vídeo é só miniatura, o dedo em cima dele ainda precisa virar a página, ou o
@@ -129,10 +304,14 @@ localStorage e nunca vai para a nuvem — virar página não gera escrita remota
 
 ## Armadilhas conhecidas
 
-- **`window.album` é `undefined`.** `album`, `rebuild`, `fit`, `faces` etc. são
-  declarações de topo num script clássico: existem como identificadores no realm da
-  página, mas não como propriedades de `window`. De fora (iframe, `page.evaluate`
-  aninhado) use `eval` no realm certo.
+- **`window.album` é `undefined`, mas `window.rebuild` não.** Num script clássico as
+  duas formas de declaração de topo se comportam **diferente**: `const`/`let`
+  (`album`, `faces`, `angles`, `SOLO`, `VIEW`…) ficam no ambiente léxico global e
+  não viram propriedade de `window`; `function` (`rebuild`, `fit`, `jumpToFace`,
+  `setView`, `pauseVideos`…) vira. Ou seja: dá para chamar e até substituir as
+  funções por `window.` — útil para espiar num teste —, mas para **ler estado** só
+  com `eval` no realm certo. De fora (iframe, `page.evaluate` aninhado) use `eval`
+  para os dois casos.
 - **`X-Frame-Options: DENY`** no `vercel.json`: não dá para testar o site publicado
   dentro de um iframe. Use o modo dispositivo do DevTools, ou sirva local.
 - **`[hidden]{display:none !important}`** é necessário porque `display:flex`/`block`
@@ -190,6 +369,40 @@ quadro nenhum em headless, gerando um webm de 110 bytes — use `captureStream(0
 `track.requestFrame()`. O ffmpeg que vem junto do Playwright é um build reduzido: só
 decodifica MJPEG e só codifica VP8/WebM.
 
+## Pendências FORA do repositório
+
+Coisas que o código já assume, mas que dependem de alguém mexer no painel do
+Supabase — nenhum deploy resolve, e falham em silêncio ou com erro seco:
+
+- **O `supabase-setup.sql` precisa ser rodado de novo** desde que o vídeo entrou.
+  Ele passou a zerar `allowed_mime_types` (um bucket antigo com lista de tipos
+  recusaria vídeo) e a subir `file_size_limit` para 200 MB.
+- **`MAX_VIDEO_MB` está em 200, mas o limite global do projeto pode estar em 50.**
+  Storage → Settings → *Upload file size limit*. No plano free ele trava em 50 MB e
+  não sobe; só o Pro deixa configurar. Enquanto estiverem desencontrados, vídeo
+  entre 50 e 200 MB sobe por minutos e falha no fim, caindo em
+  `traduzErroDeEnvio()` com a frase "o servidor recusou o arquivo por tamanho".
+  **Teste rápido para descobrir o plano:** envie um vídeo de ~80 MB; se der essa
+  mensagem, é o free batendo nos 50 MB.
+- **O free tem 1 GB de storage no total** e vídeo não é comprimido — a 200 MB por
+  arquivo, cinco vídeos enchem a cota. Esse limite agregado não é checado em lugar
+  nenhum no app.
+
+## Pendências do mapa
+
+- **Não há busca por nome.** Para marcar Paris é preciso navegar até Paris no mapa.
+  Uma busca (Nominatim/Photon) resolveria, ao custo de mandar o texto digitado para
+  um terceiro — é a única parte da funcionalidade que sai do par de aparelhos.
+
+- **A atribuição fica em 10px.** É o texto menor da interface; a licença do OSM
+  exige a atribuição, não um tamanho.
+- **A roda do mouse sobre o mapa dá zoom, não rola o painel.** Enquanto a lista de
+  "sem ponto" for curta o painel não rola e ninguém percebe; com uma lista longa,
+  incomoda.
+- **Cada `<video>` na lista e nos pinos busca o cabeçalho do arquivo** pelo
+  `preload="metadata"` do truque do `#t=0.1`. É a mesma dívida já anotada para o
+  livro, agora num segundo lugar.
+
 ## Pendências de responsividade
 
 Levantadas e ainda não corrigidas:
@@ -198,8 +411,20 @@ Levantadas e ainda não corrigidas:
   `viewport-fit=cover`, barra e seta esquerda ficam sob o notch no celular deitado.
 - O `pointerdown` do arraste está no `#viewport`, que tem o tamanho do livro — sobra
   um terço da tela sem swipe em celular. Mover para o `#stage` resolve.
-- Alvos de toque pequenos: `.delpage` ~18px, `.edit-cover` ~24px, `.dot` 9px, e os
-  dois primeiros encolhem junto com a escala.
+- **`.delpage` continua em ~11–19px, e não dá para ampliar no lugar.** É
+  geometria, não descuido: a 44px renderizados o botão precisa de ~77px do espaço
+  da página (44 / 0.57), e a margem acima da grade tem 34px. Ampliado, ele
+  transborda sobre a foto — onde o `.slot` **ganha** o teste de acerto (vem depois
+  no DOM e tem `transform` próprio, então pinta por cima). Medido: caixa de 44px,
+  **34% tocável**, e o ✕ centrado caindo na foto — pior que os 22px originais, que
+  cabem inteiros na margem e são 100% tocáveis. As saídas custam área de foto
+  (crescer o `padding` do `.paper` no toque) ou mudam de lugar (levar o ✕ para a
+  faixa do número da página); nenhuma é de graça.
+
+  `.edit-cover` (44px, 87% tocável) e `.dot` (26×44) já foram resolvidos por
+  `@media (pointer:coarse)` — que é a pergunta certa, e não a largura: o celular
+  DEITADO tem 844px e não casaria com corte de tamanho nenhum, mas o dedo é o
+  mesmo. A capa comporta o alvo porque está quase vazia; a página do álbum, não.
 - Fotos sempre processadas a 1600px e **todas** pré-carregadas no boot
   (`hydratePhotos`), sem `loading="lazy"` nem `srcset`, para slots de ~160px no
   celular. O Supabase Storage aceita transformação de imagem por tamanho.
