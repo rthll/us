@@ -6,6 +6,15 @@
      ele só desliza por cima — as alturas em dvh continuam valendo a tela
      inteira e o campo focado acaba embaixo do teclado. -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<!-- theme-color em hex (#f9f2e9 = --bg em sRGB): navegadores não aceitam oklch aqui. -->
+<meta name="theme-color" content="#f9f2e9">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nosso Álbum">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <title>Nosso Álbum</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,7 +59,9 @@ body{
 /* ─────────── chrome ─────────── */
 .topbar{
   flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
-  gap:12px;padding:12px 18px;
+  gap:12px;
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px))
+          12px max(18px,env(safe-area-inset-left,0px));
 }
 .brand{display:flex;align-items:center;gap:9px;font-family:var(--serif);font-size:16px;font-weight:600;color:var(--ink);letter-spacing:.01em;min-width:0;overflow:hidden}
 .brand .heart{width:11px;height:11px;background:var(--accent);border-radius:2px;transform:rotate(45deg);flex:0 0 auto}
@@ -96,7 +107,13 @@ body{
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ─────────── stage / book ─────────── */
-.stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 8px}
+/* touch-action aqui (e não só no #viewport): o arraste agora vale no palco
+   inteiro, incluindo as faixas laterais sobrando no celular. */
+.stage{
+  flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;
+  min-height:0;touch-action:pan-y;
+  padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px));
+}
 .viewport{
   position:relative;
   width:calc(470px * var(--pages) * var(--scale));
@@ -270,9 +287,13 @@ html.solo .viewport{overflow:hidden}
 }
 .arrow:hover{background:oklch(97% 0.02 40);transform:translateY(-50%) scale(1.07)}
 .arrow[disabled]{opacity:.28;cursor:default;pointer-events:none}
-.arrow.prev{left:6px}
-.arrow.next{right:6px}
-.footer{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:9px;padding:10px 16px 16px}
+.arrow.prev{left:calc(6px + env(safe-area-inset-left,0px))}
+.arrow.next{right:calc(6px + env(safe-area-inset-right,0px))}
+.footer{
+  flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:9px;
+  padding:10px max(16px,env(safe-area-inset-right,0px))
+          calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+}
 /* Uma linha só, que rola. Com `flex-wrap:wrap` a régua crescia sem limite:
    no celular é uma bolinha por FACE, então 30 páginas viravam 3 linhas e 80
    viravam uma parede de 10 linhas ocupando um quarto da tela — e, pior, o
@@ -420,11 +441,36 @@ html.solo .viewport{overflow:hidden}
    Ocupa o lugar da drop-zone em vez de abrir um segundo modal: `closeAll()`
    fecha TODOS os scrims de uma vez, então um modal sobre o outro fecharia os
    dois no primeiro Escape. */
-.pick{margin-bottom:16px}
+.pick{margin-bottom:0}
+.pick-search{display:flex;gap:6px;margin-bottom:8px}
+.pick-search input{
+  flex:1;min-width:0;font-family:var(--sans);font-size:13.5px;color:var(--ink);
+  background:oklch(97.5% 0.008 70);border:1px solid oklch(88% 0.02 55);border-radius:9px;padding:7px 10px;
+}
+.pick-search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px oklch(58% 0.09 25 / .14)}
+.pick-search .btn{font-size:12.5px;padding:6px 12px;flex:0 0 auto}
 .pick-box{position:relative;border-radius:11px;overflow:hidden;box-shadow:0 0 0 1px oklch(88% 0.02 55)}
+/* Overlay dentro do `.pick-box`: mostrar resultados NÃO aumenta a altura do
+   modal, preservando o escolhedor sem rolagem no celular deitado. */
+.pick-res{
+  position:absolute;left:0;right:0;top:0;max-height:100%;overflow-y:auto;z-index:600;
+  background:oklch(99% 0.008 70 / .96);backdrop-filter:blur(4px);
+  border-bottom:1px solid oklch(86% 0.02 55);box-shadow:0 6px 18px oklch(30% 0.05 40 / .22);
+  display:flex;flex-direction:column;
+}
+.pick-res-item{
+  width:100%;text-align:left;background:none;border:none;border-bottom:1px solid oklch(92% 0.015 55);
+  padding:9px 11px;cursor:pointer;font-family:var(--sans);color:var(--ink);
+  display:flex;flex-direction:column;gap:1px;
+}
+.pick-res-item:last-child{border-bottom:none}
+.pick-res-item:hover{background:oklch(95% 0.02 50)}
+.pick-res-nome{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-res-sub{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-res-msg{padding:10px 12px;font-size:12.5px;font-style:italic;color:var(--ink-soft);text-align:center}
 /* Altura, não proporção: numa tela baixa o 4/3 da drop-zone empurraria os
    botões do escolhedor para fora do alcance. */
-.pick-map{height:clamp(170px, 38dvh, 290px)}
+.pick-map{height:clamp(150px, 34dvh, 270px)}
 /* A mira fica FIXA no centro e o mapa desliza por baixo. Num dedo isso é
    muito mais preciso do que acertar e arrastar um pino. */
 .pick-mira{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
@@ -530,8 +576,77 @@ html.solo .viewport{overflow:hidden}
 .drop-zone .dz-txt{display:flex;flex-direction:column;align-items:center;gap:8px;color:oklch(52% 0.07 32);font-size:13px;text-align:center;padding:16px}
 .dz-actions{position:absolute;bottom:8px;right:8px;display:flex;gap:6px}
 .dz-actions .btn{font-size:12px;padding:5px 11px;background:oklch(99% 0.006 75 / .94)}
+.prog{display:flex;flex-direction:column;gap:5px;margin:4px 0 12px}
+.prog-bar{height:7px;border-radius:99px;background:oklch(90% 0.02 55);overflow:hidden}
+.prog-fill{height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .14s linear}
+.prog-txt{font-size:12px;color:var(--ink-soft);text-align:right;font-variant-numeric:tabular-nums}
+.frame-up{
+  position:absolute;inset:0;background:oklch(22% 0.03 35 / .62);color:oklch(97% 0.01 70);
+  display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;
+  font-size:clamp(11px, calc(10px / var(--scale)), 18px);font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
 .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
 .modal p.msg{font-size:14px;line-height:1.55;color:var(--ink-soft);margin:0 0 18px}
+
+/* ─────────── lightbox (tela cheia) ─────────── */
+.scrim.view{
+  background:oklch(17% 0.025 35 / .92);backdrop-filter:blur(6px);
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px))
+          calc(14px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
+}
+.vw-wrap{
+  width:100%;height:100%;display:flex;flex-direction:column;gap:10px;min-height:0;
+  color:oklch(96% 0.012 70);
+}
+.vw-top{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.vw-pos{font-family:var(--serif);font-size:12.5px;letter-spacing:.08em;color:oklch(86% 0.02 70 / .8)}
+.vw-acoes{display:flex;align-items:center;gap:8px}
+.vw-btn{
+  font-family:var(--sans);font-size:13px;font-weight:600;color:oklch(96% 0.012 70);
+  background:oklch(98% 0.01 70 / .14);border:1px solid oklch(98% 0.01 70 / .22);
+  border-radius:99px;padding:7px 14px;cursor:pointer;white-space:nowrap;
+  transition:background .18s;display:inline-flex;align-items:center;justify-content:center;
+}
+.vw-btn:hover{background:oklch(98% 0.01 70 / .25)}
+.vw-btn.close{width:36px;height:36px;padding:0;font-size:16px}
+.vw-body{
+  flex:1 1 auto;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;
+  padding:0 54px;touch-action:pan-y;
+}
+.vw-body img,.vw-body video{
+  max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;display:block;
+  box-shadow:0 18px 56px oklch(8% 0.02 35 / .55);background:oklch(12% 0.015 35);
+}
+.vw-nav{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:44px;height:44px;border-radius:50%;
+  border:1px solid oklch(98% 0.01 70 / .22);background:oklch(22% 0.02 35 / .65);
+  color:oklch(96% 0.012 70);font-size:22px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:background .18s,opacity .18s;
+}
+.vw-nav:hover{background:oklch(98% 0.01 70 / .22)}
+.vw-nav[disabled]{opacity:.22;pointer-events:none}
+.vw-nav.prev{left:2px}
+.vw-nav.next{right:2px}
+.vw-meta{
+  flex:0 0 auto;text-align:center;max-width:600px;margin:0 auto;padding:0 8px;
+  display:flex;flex-direction:column;gap:3px;
+}
+.vw-cap{font-size:14.5px;font-style:italic;line-height:1.4;color:oklch(96% 0.012 70)}
+.vw-dt{font-family:var(--serif);font-size:12px;letter-spacing:.08em;text-transform:lowercase;
+  color:oklch(84% 0.02 70 / .78)}
+@media (max-width:700px){
+  .vw-body{padding:0}
+  .vw-nav{width:38px;height:38px;font-size:20px;background:oklch(15% 0.02 35 / .52)}
+  .vw-nav.prev{left:6px}
+  .vw-nav.next{right:6px}
+}
+@media (pointer:coarse){
+  .vw-btn,.vw-nav{min-height:44px;min-width:44px}
+}
 
 .boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:500;font-family:var(--serif);font-style:italic;color:var(--ink-soft);transition:opacity .35s}
 .boot.off{opacity:0;pointer-events:none}
@@ -605,9 +720,10 @@ html.solo .viewport{overflow:hidden}
      não só o segmento, senão o "+" e o "···" ficariam menores que as abas. */
   .seg,.tools .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 
-  .place-row .btn,.pick-acoes .btn{
+  .place-row .btn,.pick-acoes .btn,.pick-search .btn{
     min-height:44px;display:inline-flex;align-items:center;justify-content:center;
   }
+  .pick-res-item{min-height:44px;justify-content:center}
   /* Cinco estrelas de 44px somam 220px; a 280px sobram 226 dentro do cartão,
      então o vão entre elas some para caberem. O desenho continua com 18px. */
   .estrelas{gap:0}
@@ -666,7 +782,7 @@ html.solo .viewport{overflow:hidden}
   .dot,.dot.on,.dot:hover{width:32px;height:32px}
   /* A barra também: 44px na barra e 44px na régua custavam juntos 11% do
      livro deitado, e é justamente ali que ele é menor. */
-  .seg,.tools .btn{min-height:36px}
+  .seg,.tools .btn,.pick-acoes .btn,.pick-search .btn{min-height:36px}
 }
 
 /* ─────────── tela estreita ───────────
@@ -675,14 +791,18 @@ html.solo .viewport{overflow:hidden}
    saber onde as setas estão). Aqui fica o que é mesmo questão de largura:
    setas no rodapé, barra compacta, safe-area e campos de 16px. */
 @media (max-width:700px){
-  .topbar{padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px;gap:8px}
+  .topbar{
+    padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
+            8px max(12px,env(safe-area-inset-left,0px));
+    gap:8px;
+  }
   .brand-label{display:none}          /* o título já está na capa */
   .tools{gap:6px}
   .btn{font-size:12.5px;padding:6px 11px}
   .seg{font-size:12.5px;padding:6px 10px}
   .sync{font-size:11px}
 
-  .stage{padding:0}
+  .stage{padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
   .painel h2{font-size:17.5px}
   .lugar-item{gap:10px;padding:8px 11px 8px 8px}
   .lugar-mini{width:46px;height:46px}
@@ -695,15 +815,19 @@ html.solo .viewport{overflow:hidden}
     width:42px;height:42px;font-size:20px;
   }
   .arrow:hover{transform:none}
-  .arrow.prev{left:12px}
-  .arrow.next{right:12px}
+  .arrow.prev{left:calc(12px + env(safe-area-inset-left,0px))}
+  .arrow.next{right:calc(12px + env(safe-area-inset-right,0px))}
 
-  .footer{padding:8px 62px calc(10px + env(safe-area-inset-bottom,0px));gap:7px}
+  .footer{
+    padding:8px calc(62px + env(safe-area-inset-right,0px))
+            calc(10px + env(safe-area-inset-bottom,0px)) calc(62px + env(safe-area-inset-left,0px));
+    gap:7px;
+  }
   .hint{font-size:11px}
   .dots{max-width:100%;gap:6px}
 
   /* Abaixo de 16px o iOS dá zoom ao focar o campo e não desfaz depois. */
-  .field input,.field textarea,.gate-card input{font-size:16px}
+  .field input,.field textarea,.gate-card input,.pick-search input{font-size:16px}
   .modal{border-radius:14px;padding:18px}
   .modal-actions .btn{padding:9px 16px}
 
@@ -719,10 +843,20 @@ html.solo .viewport{overflow:hidden}
    escasso, então tudo que não é o livro se aperta. Não mexe nas setas —
    deitado a largura sobra, e nas laterais elas não custam nada. */
 @media (max-height:500px){
-  .topbar{padding:calc(6px + env(safe-area-inset-top,0px)) 10px 4px}
+  .topbar{
+    padding:calc(6px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px))
+            4px max(10px,env(safe-area-inset-left,0px));
+  }
   .btn{font-size:12px;padding:5px 10px}
-  .footer{padding:4px 62px calc(6px + env(safe-area-inset-bottom,0px));gap:4px}
-  .hint{display:none}          /* o gesto já foi aprendido em pé */
+  .footer{
+    padding:4px calc(62px + env(safe-area-inset-right,0px))
+            calc(6px + env(safe-area-inset-bottom,0px)) calc(62px + env(safe-area-inset-left,0px));
+    gap:4px;
+  }
+  .hint,.pick-dica{display:none}          /* o gesto já foi aprendido em pé */
+  .pick-map{height:clamp(120px, 36dvh, 200px)}
+  .modal{padding:14px 18px}
+  .modal h2{margin-bottom:10px}
 }
 </style>
 </head>
@@ -748,7 +882,7 @@ html.solo .viewport{overflow:hidden}
   <form class="gate-card" id="gate-form">
     <div class="diamond"></div>
     <h2 id="gate-title">Entrar no álbum</h2>
-    <p class="lead" id="gate-lead">use a mesma conta nos dois aparelhos para ver o mesmo álbum</p>
+    <p class="lead" id="gate-lead">cada um entra com a sua conta para dividir o álbum e dar notas separadas</p>
     <div class="gate-err" id="gate-err" hidden></div>
     <div class="field">
       <label for="gate-email">E-mail</label>
@@ -797,8 +931,31 @@ html.solo .viewport{overflow:hidden}
 
 <footer class="footer" id="footer">
   <div class="dots" id="dots"></div>
-  <div class="hint" id="hint">arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para editar</div>
+  <div class="hint" id="hint">arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para abrir</div>
 </footer>
+
+<!-- visualização em tela cheia (lightbox) -->
+<div class="scrim view" id="scrim-view" role="dialog" aria-modal="true" aria-label="Visualizar mídia">
+  <div class="vw-wrap">
+    <div class="vw-top">
+      <span class="vw-pos" id="vw-pos"></span>
+      <div class="vw-acoes">
+        <button class="vw-btn" type="button" id="vw-edit">editar</button>
+        <button class="vw-btn close" type="button" id="vw-close" aria-label="Fechar">✕</button>
+      </div>
+    </div>
+    <div class="vw-body" id="vw-body">
+      <button class="vw-nav prev" type="button" id="vw-prev" aria-label="Anterior">‹</button>
+      <img id="vw-img" alt="" hidden>
+      <video id="vw-video" controls playsinline preload="metadata" hidden></video>
+      <button class="vw-nav next" type="button" id="vw-next" aria-label="Próxima">›</button>
+    </div>
+    <div class="vw-meta" id="vw-meta">
+      <div class="vw-cap" id="vw-cap" hidden></div>
+      <div class="vw-dt" id="vw-dt" hidden></div>
+    </div>
+  </div>
+</div>
 
 <!-- editor de foto -->
 <div class="scrim" id="scrim-photo">
@@ -819,9 +976,14 @@ html.solo .viewport{overflow:hidden}
       </div>
     </div>
     <div class="pick" id="pick" hidden>
+      <div class="pick-search">
+        <input type="search" id="pick-q" placeholder="buscar lugar ou endereço…" maxlength="100" aria-label="Buscar lugar ou endereço">
+        <button class="btn" type="button" id="pick-go">buscar</button>
+      </div>
       <div class="pick-box">
         <div class="pick-map" id="pick-map"></div>
         <div class="pick-mira" aria-hidden="true"></div>
+        <div class="pick-res" id="pick-res" hidden></div>
       </div>
       <p class="pick-dica">arraste o mapa até a mira ficar no lugar certo</p>
       <div class="pick-acoes">
@@ -854,9 +1016,13 @@ html.solo .viewport{overflow:hidden}
         <button class="btn ghost danger" type="button" id="btn-unpick" hidden>tirar</button>
       </div>
     </div>
+    <div class="prog" id="ph-prog" hidden>
+      <div class="prog-bar"><div class="prog-fill" id="ph-prog-fill"></div></div>
+      <span class="prog-txt" id="ph-prog-txt">preparando…</span>
+    </div>
     <div class="modal-actions">
-      <button class="btn ghost" id="ph-cancel">cancelar</button>
-      <button class="btn primary" id="ph-save">salvar</button>
+      <button class="btn ghost" type="button" id="ph-cancel">cancelar</button>
+      <button class="btn primary" type="button" id="ph-save">salvar</button>
     </div>
     </div>
   </div>
@@ -963,6 +1129,7 @@ const mediaPath = id => id.includes('.') ? id : id + '.jpg';
 const aceitaArquivo = f => !!f && (f.type.startsWith('image/') || f.type.startsWith('video/'));
 // Erro cuja mensagem é para ser lida pelo usuário, não só pelo console.
 const erroDeUso = msg => Object.assign(new Error(msg), { userMsg: msg });
+const erroCancelado = () => Object.assign(new Error('envio cancelado'), { name: 'AbortError' });
 
 /* ╔══════════════════════════════════════════════════════════════════╗
    ║  CONFIGURAÇÃO DA NUVEM (Supabase)                                ║
@@ -1063,9 +1230,17 @@ const Store = {
     if (this.mode === 'idb') return await this._req(this._tx(S_META,'readonly').get('album')) || null;
     try { return JSON.parse(localStorage.getItem(LS_PREFIX + 'meta')); } catch (e) { return null; }
   },
-  async putPhoto(id, blob) {
-    if (this.mode === 'idb') return this._req(this._tx(S_PHOTOS,'readwrite').put(blob, id));
-    localStorage.setItem(LS_PREFIX + 'ph:' + id, await blobToDataURL(blob));
+  async putPhoto(id, blob, opts = {}) {
+    const { onProgress, signal } = opts;
+    if (signal && signal.aborted) throw erroCancelado();
+    if (this.mode === 'idb') {
+      await this._req(this._tx(S_PHOTOS,'readwrite').put(blob, id));
+    } else {
+      const dataUrl = await blobToDataURL(blob);
+      if (signal && signal.aborted) throw erroCancelado();
+      localStorage.setItem(LS_PREFIX + 'ph:' + id, dataUrl);
+    }
+    if (onProgress) onProgress(1);
   },
   async getPhotoURL(id) {
     if (this.mode === 'idb') {
@@ -1164,10 +1339,54 @@ const Cloud = {
     });
   },
 
-  async putPhoto(id, blob) {
-    const { error } = await this.sb.storage.from(BUCKET)
-      .upload(mediaPath(id), blob, { contentType: blob.type || 'image/jpeg', upsert: true });
-    if (error) throw error;
+  // Usa XMLHttpRequest em vez de `sb.storage.upload()` porque `fetch` não
+  // expõe progresso de upload — em vídeos grandes o usuário ficaria minutos
+  // vendo só "salvando…" sem porcentagem nem como cancelar.
+  async putPhoto(id, blob, opts = {}) {
+    const { onProgress, signal } = opts;
+    if (signal && signal.aborted) throw erroCancelado();
+    const ses = await this.session();
+    if (signal && signal.aborted) throw erroCancelado();
+    const token = (ses && ses.access_token) || SUPABASE_ANON_KEY;
+    const base = SUPABASE_URL.replace(/\/+$/, '');
+    const path = mediaPath(id).split('/').map(encodeURIComponent).join('/');
+    const url = `${base}/storage/v1/object/${encodeURIComponent(BUCKET)}/${path}`;
+    await new Promise((res, rej) => {
+      const xhr = new XMLHttpRequest();
+      const limpar = () => { if (signal) signal.removeEventListener('abort', onAbort); };
+      const onAbort = () => xhr.abort();
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.setRequestHeader('x-upsert', 'true');
+      xhr.setRequestHeader('cache-control', 'max-age=3600');
+      xhr.setRequestHeader('Content-Type', blob.type || 'image/jpeg');
+      if (onProgress) {
+        xhr.upload.onprogress = e => {
+          if (e.lengthComputable && e.total > 0) onProgress(clamp(e.loaded / e.total, 0, 1));
+        };
+      }
+      xhr.onload = () => {
+        limpar();
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (onProgress) onProgress(1);
+          res();
+          return;
+        }
+        let body = null;
+        try { body = JSON.parse(xhr.responseText); } catch (e) {}
+        const msg = (body && (body.message || body.error)) || ('HTTP ' + xhr.status);
+        rej(Object.assign(new Error(msg), {
+          status: xhr.status,
+          statusCode: (body && body.statusCode) || xhr.status,
+        }));
+      };
+      xhr.onerror = () => { limpar(); rej(new Error('network error')); };
+      xhr.ontimeout = () => { limpar(); rej(new Error('timeout')); };
+      xhr.onabort = () => { limpar(); rej(erroCancelado()); };
+      xhr.send(blob);
+    });
     this.urls.delete(id);
   },
 
@@ -1562,15 +1781,18 @@ function goTo(target) {
   startFlip(queue.shift());
 }
 
-/* ═══════════════ arraste ═══════════════ */
-$('#viewport').addEventListener('pointerdown', e => {
+/* ═══════════════ arraste ═══════════════
+   Escuta no `#stage` inteiro (e não só no `#viewport`) para que a sobra de
+   tela ao redor do livro também aceite swipe no celular. */
+$('#stage').addEventListener('pointerdown', e => {
   if (anim || pan || queue.length) return;
   if (e.button !== undefined && e.button !== 0) return;
+  // Setas laterais são filhas do `#stage` e não devem iniciar arraste.
   // Enquanto o vídeo é só miniatura, o dedo em cima dele ainda vira a
   // página — bloquear seria tirar o swipe de um quarto da folha. Depois do
   // play os controles nativos passam a mandar no gesto: sem esta saída,
   // arrastar a barra de tempo terminava virando a página no soltar.
-  if (e.target.closest('video[controls]')) return;
+  if (e.target.closest('.arrow, video[controls]')) return;
   // No celular metade dos passos é um deslize entre as metades, não uma
   // virada — não há um ângulo único para o dedo comandar. Então o gesto
   // vira deslize com limiar, e a animação toca depois de soltar.
@@ -1591,7 +1813,7 @@ window.addEventListener('pointermove', e => {
   if (!drag.moved) {
     if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - drag.y0)) return;
     drag.moved = true;
-    $('#viewport').setPointerCapture(drag.pid);
+    $('#stage').setPointerCapture(drag.pid);
   }
   drag.dx = dx;
   if (drag.solo) return;
@@ -1604,7 +1826,7 @@ function endDrag() {
   if (!drag) return;
   const d = drag; drag = null;
   if (!d.moved) return;
-  try { $('#viewport').releasePointerCapture(d.pid); } catch (err) {}
+  try { $('#stage').releasePointerCapture(d.pid); } catch (err) {}
   // Soltar o dedo depois de arrastar dispara um click — uma janela curta o
   // ignora, para o gesto não abrir o editor da foto por baixo. (Um listener
   // `once` não serviria: se o click não vier, ele engoliria o clique seguinte.)
@@ -1667,6 +1889,12 @@ function updateNav() {
 $('#btn-prev').onclick = () => turn(-1);
 $('#btn-next').onclick = () => turn(1);
 window.addEventListener('keydown', e => {
+  if ($('#scrim-view').classList.contains('on')) {
+    if (e.key === 'Escape') closeAll();
+    else if (e.key === 'ArrowRight') stepView(1);
+    else if (e.key === 'ArrowLeft') stepView(-1);
+    return;
+  }
   if (document.querySelector('.scrim.on')) { if (e.key === 'Escape') closeAll(); return; }
   if (VIEW !== 'livro') return;        // as setas viram página, e não há página à vista
   if (e.key === 'ArrowRight') turn(1);
@@ -1674,8 +1902,8 @@ window.addEventListener('keydown', e => {
 });
 
 /* ═══════════════ ajuste de escala ═══════════════ */
-const HINT_DESKTOP = 'arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para editar';
-const HINT_SOLO    = 'deslize para virar · toque numa foto para editar';
+const HINT_DESKTOP = 'arraste a página para virar · <kbd>←</kbd> <kbd>→</kbd> também viram · clique numa foto para abrir';
+const HINT_SOLO    = 'deslize para virar · toque numa foto para abrir';
 
 /* Quando vale a pena mostrar a lombada inteira.
    Para o MESMO palco há duas escalas possíveis: `s2` com as duas páginas e
@@ -1700,8 +1928,14 @@ function fit() {
   // está aberto passa por aqui. Quem reexibe o palco chama fit() de novo.
   if (!st.clientWidth || !st.clientHeight) return;
   // Onde estão as setas depende da media query, não do modo: nas laterais
-  // elas comem 104px; no rodapé a folha usa a largura inteira.
-  const availW = st.clientWidth - (window.matchMedia(NARROW_MQ).matches ? 10 : 104);
+  // elas comem 104px; no rodapé a folha usa a largura inteira. Em telas com
+  // notch deitadas, o padding lateral do `#stage` cresce pela safe-area e
+  // precisa sair da conta para o livro não invadir as setas.
+  const narrow = window.matchMedia(NARROW_MQ).matches;
+  const cs = getComputedStyle(st);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const extraInset = Math.max(0, padX - (narrow ? 0 : 16));
+  const availW = Math.max(0, st.clientWidth - extraInset - (narrow ? 10 : 104));
   const availH = st.clientHeight - 8;
   const s2 = Math.min(availW / BOOK_W, availH / PAGE_H);
   const s1 = Math.min(availW / PAGE_W, availH / PAGE_H);
@@ -2258,8 +2492,15 @@ $('#book').addEventListener('click', e => {
   // saída antecipada tocar nele abriria o editor por cima do vídeo.
   const play = e.target.closest('[data-play]');
   if (play) { playVideo(play); return; }
+  // Depois do play, os controles nativos do vídeo mandam também no clique.
+  if (e.target.closest('video[controls]')) return;
   const slot = e.target.closest('.slot');
-  if (slot) openPhoto(+slot.dataset.page, +slot.dataset.slot);
+  if (slot) {
+    const pi = +slot.dataset.page, si = +slot.dataset.slot;
+    const s = album.pages[pi] && album.pages[pi].slots[si];
+    if (s && s.photo && urlCache.get(s.photo)) openView(pi, si);
+    else openPhoto(pi, si);
+  }
 });
 
 /* O `muted` só cai aqui, dentro do gesto do usuário: é a condição que o iOS
@@ -2297,28 +2538,49 @@ $('#book').addEventListener('drop', async e => {
   const slot = e.target.closest('.slot');
   if (!slot) return;
   e.preventDefault();
-  slot.querySelector('.frame').classList.remove('drop');
+  const frame = slot.querySelector('.frame');
+  frame.classList.remove('drop');
   const file = e.dataTransfer.files && e.dataTransfer.files[0];
   if (!aceitaArquivo(file)) return;
   const pi = +slot.dataset.page, si = +slot.dataset.slot;
-  await setPhoto(pi, si, file);
+  const badge = document.createElement('div');
+  badge.className = 'frame-up';
+  badge.textContent = 'enviando…';
+  frame.appendChild(badge);
+  const res = await setPhoto(pi, si, file, {
+    onProgress: f => { badge.textContent = f >= 1 ? 'finalizando…' : `enviando ${Math.round(f * 100)}%`; },
+  });
   refreshSlot(pi, si);
-  save();
+  if (res === 'ok') save();
 });
 
-async function setPhoto(pi, si, file) {
+async function setPhoto(pi, si, file, opts = {}) {
   const s = album.pages[pi].slots[si];
+  const { onProgress, signal } = opts;
   try {
     const { blob, id } = await processMedia(file);
-    await DB.putPhoto(id, blob);
-    if (s.photo) await dropPhoto(s.photo);
+    if (signal && signal.aborted) throw erroCancelado();
+    await DB.putPhoto(id, blob, { onProgress, signal });
+    if (signal && signal.aborted) {
+      DB.delPhoto(id).catch(() => {});
+      throw erroCancelado();
+    }
+    const anterior = s.photo;
+    const novaUrl = await DB.getPhotoURL(id);
     s.photo = id;
-    urlCache.set(id, await DB.getPhotoURL(id));
+    if (novaUrl) urlCache.set(id, novaUrl);
+    if (anterior) await dropPhoto(anterior);
+    return 'ok';
   } catch (err) {
+    if (err && err.name === 'AbortError') {
+      toast('Envio cancelado');
+      return 'abort';
+    }
     console.error(err);
     toast(err && err.name === 'QuotaExceededError'
       ? 'Espaço de armazenamento cheio — remova algumas fotos.'
       : (err && err.userMsg) || traduzErroDeEnvio(err));
+    return 'err';
   }
 }
 
@@ -2387,13 +2649,24 @@ $('#btn-clear').onclick = async () => {
 };
 
 /* ═══════════════ modais ═══════════════ */
+function pararVideo(v) {
+  if (v && v.src) { v.pause(); v.removeAttribute('src'); v.load(); }
+}
 function openScrim(id) { $(id).classList.add('on'); }
 function closeAll() {
+  if (uploadAbort) { uploadAbort.abort(); uploadAbort = null; }
   document.querySelectorAll('.scrim').forEach(s => s.classList.remove('on'));
   // O modal só some da tela; o <video> dentro dele continuaria tocando, e
   // a URL de pré-visualização é revogada logo em seguida.
-  const v = $('#dz-video');
-  if (v.src) { v.pause(); v.removeAttribute('src'); v.load(); }
+  pararVideo($('#dz-video'));
+  pararVideo($('#vw-video'));
+  if (editing && editing.previewURL) {
+    URL.revokeObjectURL(editing.previewURL);
+    editing.previewURL = null;
+  }
+  viewing = null;
+  limparBuscaPick();
+  setEditorBusy(false);
   // Fechar o diálogo por fora conta como "cancelar": sem isso a promessa
   // de confirmDialog ficaria pendente para sempre.
   if (confirmResolve) { confirmResolve(false); confirmResolve = null; }
@@ -2402,6 +2675,91 @@ function closeAll() {
   if (pendingRemote) pullRemote();
 }
 document.querySelectorAll('.scrim').forEach(s => s.addEventListener('mousedown', e => { if (e.target === s) closeAll(); }));
+
+/* ── visualização em tela cheia (lightbox) ── */
+let viewing = null;      // { pi, si }
+
+function slotsComMidia() {
+  const out = [];
+  album.pages.forEach((p, pi) => p.slots.forEach((s, si) => {
+    if (s.photo && urlCache.get(s.photo)) out.push({ pi, si });
+  }));
+  return out;
+}
+
+function openView(pi, si) {
+  const s = album.pages[pi] && album.pages[pi].slots[si];
+  const url = s && s.photo && urlCache.get(s.photo);
+  if (!url) { openPhoto(pi, si); return; }
+  pauseVideos();
+  viewing = { pi, si };
+  const video = isVideo(s.photo);
+  const img = $('#vw-img'), vid = $('#vw-video');
+  img.hidden = video;
+  vid.hidden = !video;
+  if (video) {
+    vid.src = url;
+  } else {
+    pararVideo(vid);
+    img.src = url;
+  }
+  const lista = slotsComMidia();
+  const idx = lista.findIndex(x => x.pi === pi && x.si === si);
+  const varias = lista.length > 1;
+  $('#vw-prev').hidden = !varias;
+  $('#vw-next').hidden = !varias;
+  $('#vw-prev').disabled = idx <= 0;
+  $('#vw-next').disabled = idx < 0 || idx >= lista.length - 1;
+  $('#vw-pos').textContent = `página ${pi + 1}` + (varias && idx >= 0 ? ` · ${idx + 1} de ${lista.length}` : '');
+
+  const cap = $('#vw-cap'), dt = $('#vw-dt'), txtDt = linhaData(s);
+  cap.textContent = s.caption || '';
+  cap.hidden = !s.caption;
+  dt.textContent = txtDt;
+  dt.hidden = !txtDt;
+  $('#vw-meta').hidden = !s.caption && !txtDt;
+  openScrim('#scrim-view');
+}
+
+function stepView(dir) {
+  if (!viewing) return;
+  const lista = slotsComMidia();
+  const idx = lista.findIndex(x => x.pi === viewing.pi && x.si === viewing.si);
+  const prox = lista[idx + dir];
+  if (prox) openView(prox.pi, prox.si);
+}
+
+$('#vw-close').onclick = closeAll;
+$('#vw-prev').onclick = () => stepView(-1);
+$('#vw-next').onclick = () => stepView(1);
+// Troca direto para o editor sem disparar `pendingRemote` no meio do caminho.
+$('#vw-edit').onclick = () => {
+  if (!viewing) return;
+  const { pi, si } = viewing;
+  pararVideo($('#vw-video'));
+  $('#scrim-view').classList.remove('on');
+  viewing = null;
+  openPhoto(pi, si);
+};
+let vwSwipe = null, vwSkipClick = 0;
+$('#vw-body').addEventListener('click', e => {
+  if (performance.now() < vwSkipClick) return;
+  if (e.target === $('#vw-body')) closeAll();
+});
+$('#vw-body').addEventListener('pointerdown', e => {
+  if (e.target.closest('video[controls], .vw-nav')) return;
+  vwSwipe = { x0: e.clientX, y0: e.clientY, pid: e.pointerId };
+});
+$('#vw-body').addEventListener('pointerup', e => {
+  if (!vwSwipe || e.pointerId !== vwSwipe.pid) return;
+  const dx = e.clientX - vwSwipe.x0, dy = e.clientY - vwSwipe.y0;
+  vwSwipe = null;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+    vwSkipClick = performance.now() + 350;
+    stepView(dx < 0 ? 1 : -1);
+  }
+});
+$('#vw-body').addEventListener('pointercancel', () => { vwSwipe = null; });
 
 let editing = null;      // { pi, si, photo, dirtyFile }
 // Um vídeo com controles ocupa a zona inteira: sem esta saída, mexer no
@@ -2462,6 +2820,96 @@ $('#btn-pick').onclick = async () => {
   abrirPick();
 };
 
+/* ── busca por endereço no escolhedor (Nominatim / OpenStreetMap) ──
+   Única funcionalidade que envia texto digitado para fora do par de aparelhos:
+   só dispara quando o usuário clica em "buscar" ou aperta Enter — nunca envia
+   sozinha o que já está gravado no álbum. */
+const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
+let pickAbort = null, pickResultados = [];
+
+function limparBuscaPick() {
+  if (pickAbort) { pickAbort.abort(); pickAbort = null; }
+  pickResultados = [];
+  const box = $('#pick-res');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  const btn = $('#pick-go');
+  if (btn) { btn.disabled = false; btn.textContent = 'buscar'; }
+}
+
+async function buscarNoMapa() {
+  const q = $('#pick-q').value.trim();
+  const box = $('#pick-res'), btn = $('#pick-go');
+  if (!q) { limparBuscaPick(); return; }
+  if (pickAbort) pickAbort.abort();
+  const ac = new AbortController();
+  pickAbort = ac;
+  const t = setTimeout(() => ac.abort(), 10000);
+  btn.disabled = true; btn.textContent = '…';
+  box.hidden = false;
+  box.innerHTML = '<div class="pick-res-msg">procurando…</div>';
+  try {
+    const url = `${NOMINATIM_URL}?format=jsonv2&limit=5&accept-language=pt-BR&q=${encodeURIComponent(q)}`;
+    const resp = await fetch(url, { signal: ac.signal, headers: { Accept: 'application/json' } });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    if (pickAbort !== ac) return;
+    pickResultados = Array.isArray(data) ? data : [];
+    if (!pickResultados.length) {
+      box.innerHTML = '<div class="pick-res-msg">nada encontrado — arraste o mapa manualmente</div>';
+      return;
+    }
+    box.innerHTML = pickResultados.map((it, i) => {
+      const partes = String(it.display_name || '').split(',').map(s => s.trim()).filter(Boolean);
+      const nome = (it.name || partes[0] || q);
+      const resto = partes.slice(partes[0] === nome ? 1 : 0).join(', ');
+      return `<button class="pick-res-item" type="button" data-idx="${i}">
+        <span class="pick-res-nome">${esc(nome)}</span>
+        ${resto ? `<span class="pick-res-sub">${esc(resto)}</span>` : ''}
+      </button>`;
+    }).join('');
+  } catch (err) {
+    if (pickAbort !== ac) return;
+    box.innerHTML = '<div class="pick-res-msg">não consegui buscar agora — arraste o mapa manualmente</div>';
+  } finally {
+    clearTimeout(t);
+    if (pickAbort === ac) {
+      pickAbort = null;
+      btn.disabled = false; btn.textContent = 'buscar';
+    }
+  }
+}
+
+$('#pick-go').onclick = buscarNoMapa;
+$('#pick-q').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); buscarNoMapa(); }
+});
+$('#pick-q').addEventListener('input', () => {
+  if (!$('#pick-q').value.trim()) limparBuscaPick();
+});
+$('#pick-res').addEventListener('click', e => {
+  const b = e.target.closest('.pick-res-item');
+  if (!b) return;
+  const it = pickResultados[+b.dataset.idx];
+  if (!it) return;
+  const lat = parseFloat(it.lat), lon = parseFloat(it.lon);
+  if (Array.isArray(it.boundingbox) && it.boundingbox.length === 4) {
+    const [s, n, w, l] = it.boundingbox.map(parseFloat);
+    if ([s, n, w, l].every(Number.isFinite)) {
+      mapaPick.fitBounds([[s, w], [n, l]], { padding: [18, 18], maxZoom: 15 });
+    } else if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      mapaPick.setView([lat, lon], 14);
+    }
+  } else if (Number.isFinite(lat) && Number.isFinite(lon)) {
+    mapaPick.setView([lat, lon], 14);
+  }
+  // Só preenche o nome do local se o usuário ainda não escreveu nenhum.
+  if (!$('#ed-place').value.trim()) {
+    const curto = String(it.name || (it.display_name || '').split(',')[0] || '').trim();
+    if (curto) $('#ed-place').value = curto.slice(0, 60);
+  }
+  limparBuscaPick();
+});
+
 function abrirPick() {
   // O escolhedor toma o modal INTEIRO, não só o lugar da drop-zone. Com o
   // formulário embaixo, no celular deitado o modal precisava rolar — e rolar
@@ -2470,9 +2918,13 @@ function abrirPick() {
   $('#ph-form').hidden = true;
   $('#pick').hidden = false;
   $('#ph-title').textContent = 'Onde foi?';
+  limparBuscaPick();
+  // Pré-preenche só o campo de texto (sem disparar busca automática).
+  $('#pick-q').value = $('#ed-place').value.trim();
   if (!mapaPick) {
     mapaPick = L.map($('#pick-map'), { minZoom: 2, worldCopyJump: true });
     camadaOSM().addTo(mapaPick);
+    mapaPick.on('mousedown dragstart', () => { if (!$('#pick-res').hidden) limparBuscaPick(); });
   }
   mapaPick.invalidateSize({ animate: false });
   // Onde começar, em ordem de utilidade: o ponto desta foto, senão a região
@@ -2486,6 +2938,7 @@ function abrirPick() {
 }
 
 function fecharPick() {
+  limparBuscaPick();
   $('#pick').hidden = true;
   $('#dz').hidden = false;
   $('#ph-form').hidden = false;
@@ -2558,29 +3011,66 @@ function paintEditor() {
   $('#ph-title').textContent = `${video ? 'Vídeo' : 'Foto'} ${editing.si + 1} · página ${editing.pi + 1}`;
 }
 
-// closeAll() antes de revogar: ele é quem solta o <video> da URL. Revogar
-// com o elemento ainda apontando para ela aborta a leitura no meio.
-$('#ph-cancel').onclick = () => { const u = editing.previewURL; closeAll(); if (u) URL.revokeObjectURL(u); };
+let uploadAbort = null;
+
+function setProgresso(frac, rotulo) {
+  const pct = clamp(Math.round((frac || 0) * 100), 0, 100);
+  $('#ph-prog-fill').style.width = pct + '%';
+  $('#ph-prog-txt').textContent = rotulo || (pct >= 100 ? 'finalizando…' : `enviando ${pct}%…`);
+}
+
+function setEditorBusy(ocupado) {
+  const btn = $('#ph-save'), cancel = $('#ph-cancel');
+  btn.disabled = ocupado;
+  btn.textContent = ocupado ? 'enviando…' : 'salvar';
+  cancel.textContent = ocupado ? 'cancelar envio' : 'cancelar';
+  $('#ph-prog').hidden = !ocupado;
+  ['#ed-cap', '#ed-date', '#ed-cal', '#ed-place', '#btn-pick', '#btn-unpick', '#btn-replace', '#btn-removephoto']
+    .forEach(sel => { const el = $(sel); if (el) el.disabled = ocupado; });
+  $('#dz').style.pointerEvents = ocupado ? 'none' : '';
+  if (!ocupado) setProgresso(0, 'preparando…');
+}
+
+// Durante o envio, "cancelar envio" só interrompe o upload e mantém o modal
+// aberto para não perder a legenda digitada. Fora do envio, fecha o modal.
+$('#ph-cancel').onclick = () => {
+  if (uploadAbort) { uploadAbort.abort(); return; }
+  closeAll();
+};
 $('#ph-save').onclick = async () => {
+  if (uploadAbort) return;
   const { pi, si } = editing;
   const s = album.pages[pi].slots[si];
-  const btn = $('#ph-save');
-  btn.disabled = true; btn.textContent = 'salvando…';
-  if (editing.pendingFile) {
-    await setPhoto(pi, si, editing.pendingFile);
+  const temNovo = !!editing.pendingFile;
+  if (temNovo) {
+    const ac = new AbortController();
+    uploadAbort = ac;
+    setEditorBusy(true);
+    setProgresso(0, 'preparando…');
+    const res = await setPhoto(pi, si, editing.pendingFile, {
+      signal: ac.signal,
+      onProgress: f => setProgresso(f),
+    });
+    if (uploadAbort === ac) uploadAbort = null;
+    setEditorBusy(false);
+    // Falhou ou foi cancelado: mantém a mídia anterior e deixa o modal aberto
+    // (a menos que closeAll já tenha fechado por Escape/clique fora).
+    if (res !== 'ok') return;
+    editing.pendingFile = null;
+    editing.photo = s.photo;
   } else if (!editing.photo && s.photo) {
+    const btn = $('#ph-save');
+    btn.disabled = true; btn.textContent = 'salvando…';
     await dropPhoto(s.photo);
     s.photo = null;
+    btn.disabled = false; btn.textContent = 'salvar';
   }
   s.caption = $('#ed-cap').value.trim();
   s.date = $('#ed-date').value.trim();
   s.place = lugarSalvo(editing, $('#ed-place').value.trim());
-  btn.disabled = false; btn.textContent = 'salvar';
   refreshSlot(pi, si);
   save();
-  const u = editing.previewURL;
   closeAll();
-  if (u) URL.revokeObjectURL(u);
 };
 
 function openCover() {

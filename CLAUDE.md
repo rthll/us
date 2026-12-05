@@ -9,13 +9,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## O que é
 
 Álbum de fotos e vídeos de casal: um livro folheável em 3D, para duas pessoas,
-sincronizado entre aparelhos. **Todo o app é o `index.html`** (~2950 linhas: CSS,
+sincronizado entre aparelhos. **Todo o app é o `index.html`** (~3350 linhas: CSS,
 HTML e JS num arquivo só). Não há build, bundler, dependências, `package.json` nem
 testes automatizados. Editar o arquivo e recarregar é o ciclo de desenvolvimento
 inteiro.
 
-Arquivos: `index.html` (o app), `supabase-setup.sql` (roda no painel do Supabase,
-não é servido), `vercel.json` (headers).
+Arquivos: `index.html` (o app), `manifest.json` + `icon-192.png` / `icon-512.png` /
+`apple-touch-icon.png` (PWA instalável), `supabase-setup.sql` (roda no painel do
+Supabase, não é servido), `vercel.json` (headers).
 
 ## Comandos
 
@@ -257,7 +258,19 @@ a camada pela mesma `camadaOSM()`, para atribuição e `maxZoom` não divergirem
   das coordenadas **não** serviria: entre Paris e Florianópolis ela cai no meio do
   Atlântico.
 - As coordenadas são gravadas com **6 casas** (~10 cm). Mais que isso é ruído de
-  ponto flutuante que engorda o jsonb e muda `mapaAssinatura` à toa.
+  ponto flutuante que só engorda o jsonb e muda `mapaAssinatura` à toa.
+- **Busca por nome (Nominatim / OSM):** só dispara quando o usuário clica em
+  "buscar" ou aperta `Enter` (nunca envia automaticamente os locais já gravados
+  no álbum). A lista de sugestões abre em **overlay** dentro do `.pick-box` para
+  não aumentar a altura do modal nem forçar rolagem no celular deitado.
+
+### Visualização em tela cheia (lightbox)
+
+Tocar num slot **com mídia resolvida** abre `#scrim-view` (foto/vídeo ampliado,
+legenda, `linhaData(s)`, navegação `‹`/`›`, teclado e swipe, e botão `editar` que
+troca direto para `#scrim-photo` sem disparar `pendingRemote` no meio do caminho).
+Slot vazio continua abrindo o editor direto. `closeAll()` pausa e limpa `#vw-video`
+junto com `#dz-video`.
 
 ### Estilizar por cima do Leaflet
 
@@ -383,8 +396,9 @@ localStorage e nunca vai para a nuvem — virar página não gera escrita remota
    **por posição** — desalinhado, ele entregaria a URL de uma mídia para outra.
 
 8. **Depois do play, os controles nativos mandam no gesto.** O `pointerdown`
-   do `#viewport` sai cedo em `video[controls]`, senão arrastar a barra de tempo
-   vira a página ao soltar. O corte é em `[controls]` de propósito: enquanto o
+   do `#stage` sai cedo em `.arrow, video[controls]`, e o clique do `#book`
+   também sai cedo em `video[controls]`, senão mexer na barra de tempo vira a
+   página ou abre o lightbox. O corte é em `[controls]` de propósito: enquanto o
    vídeo é só miniatura, o dedo em cima dele ainda precisa virar a página, ou o
    swipe morre num quarto da folha.
 
@@ -422,9 +436,12 @@ localStorage e nunca vai para a nuvem — virar página não gera escrita remota
   e morre no envio; `traduzErroDeEnvio()` existe para esse caso não virar um
   "não consegui carregar esse arquivo" sem explicação. Ao mexer no número,
   mexa nos três lugares: a constante, o painel e o `supabase-setup.sql`.
-- **Envio grande não tem progresso.** O botão fica em "salvando…" do começo ao
-  fim; num vídeo de 200 MB em rede de celular isso são minutos de tela parada,
-  sem porcentagem e sem como cancelar.
+- **Progresso e cancelamento no envio (`putPhoto(id, blob, { onProgress, signal })`):**
+  `Cloud.putPhoto` usa `XMLHttpRequest` contra `/storage/v1/object/<bucket>/<path>`
+  com `x-upsert: true` (em vez de `sb.storage.upload()`, que usa `fetch` e não
+  expõe progresso). Durante o envio no editor, "cancelar envio" aborta o XHR e
+  mantém o modal aberto para preservar a legenda; `Escape`/clique fora aborta e
+  fecha via `closeAll()`. `Store.putPhoto` implementa a mesma assinatura.
 - **`.mov` do iPhone** é aceito e toca no Safari, mas o Chrome no Android pode não
   abrir o mesmo arquivo — é limitação de codec, não do app.
 
@@ -481,10 +498,6 @@ Supabase — nenhum deploy resolve, e falham em silêncio ou com erro seco:
 
 ## Pendências do mapa
 
-- **Não há busca por nome.** Para marcar Paris é preciso navegar até Paris no mapa.
-  Uma busca (Nominatim/Photon) resolveria, ao custo de mandar o texto digitado para
-  um terceiro — é a única parte da funcionalidade que sai do par de aparelhos.
-
 - **A atribuição fica em 10px.** É o texto menor da interface; a licença do OSM
   exige a atribuição, não um tamanho.
 - **A roda do mouse sobre o mapa dá zoom, não rola o painel.** Enquanto a lista de
@@ -498,10 +511,6 @@ Supabase — nenhum deploy resolve, e falham em silêncio ou com erro seco:
 
 Levantadas e ainda não corrigidas:
 
-- `env(safe-area-inset-left/right)` não existe em lugar nenhum; com
-  `viewport-fit=cover`, barra e seta esquerda ficam sob o notch no celular deitado.
-- O `pointerdown` do arraste está no `#viewport`, que tem o tamanho do livro — sobra
-  um terço da tela sem swipe em celular. Mover para o `#stage` resolve.
 - **`.delpage` continua em ~11–19px, e não dá para ampliar no lugar.** É
   geometria, não descuido: a 44px renderizados o botão precisa de ~77px do espaço
   da página (44 / 0.57), e a margem acima da grade tem 34px. Ampliado, ele
@@ -533,5 +542,5 @@ Levantadas e ainda não corrigidas:
 - Não há imagem de capa guardada para vídeo — a miniatura depende de o navegador
   decodificar o primeiro quadro via `#t=0.1`. Gerar um JPEG de capa no envio
   (canvas a partir do `<video>`) tiraria essa dependência.
-- Sem `prefers-reduced-motion` (virada de 620ms, `pulse`, `blink`), sem
-  `color-scheme`/`theme-color`, e `oklch()` sem fallback.
+- Sem `prefers-reduced-motion` (virada de 620ms, `pulse`, `blink`) e `oklch()`
+  sem fallback. (`color-scheme`/`theme-color` já foram adicionados junto do PWA.)
