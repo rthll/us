@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## O que é
 
 Álbum de fotos e vídeos de casal: um livro folheável em 3D, para duas pessoas,
-sincronizado entre aparelhos. **Todo o app é o `index.html`** (~2750 linhas: CSS,
+sincronizado entre aparelhos. **Todo o app é o `index.html`** (~2950 linhas: CSS,
 HTML e JS num arquivo só). Não há build, bundler, dependências, `package.json` nem
 testes automatizados. Editar o arquivo e recarregar é o ciclo de desenvolvimento
 inteiro.
@@ -72,9 +72,28 @@ de armazenamento, implemente nos dois** ou o modo local quebra silenciosamente.
 
 ### Modelo de dados
 
-Metadados do álbum inteiro numa **única linha** (`album`, `id = 'main'`), com as
-páginas em `jsonb` no mesmo formato que o app usa em memória. Mídia num bucket
-**privado** (`fotos`, que guarda vídeo também), servida por URL assinada de 24 h.
+Metadados do álbum inteiro numa linha (`album`, `id = 'main'`), com as páginas em
+`jsonb` no mesmo formato que o app usa em memória. Mídia num bucket **privado**
+(`fotos`, que guarda vídeo também), servida por URL assinada de 24 h.
+
+**Uma segunda linha, `id = 'lugares'`**, guarda os lugares da aba de notas —
+totalmente separados dos lugares das fotos e do mapa. As políticas de RLS valem
+para a **tabela inteira** (`using (true)`), então isso não custou SQL nenhum — e
+as duas linhas viajam juntas: `.in()` para ler e um `upsert` com as duas para
+gravar, que é **um comando só**, mantendo a garantia de "ou grava tudo, ou nada"
+que a linha única dava. Três consequências:
+
+- **As chaves dos dois objetos do upsert precisam ser as mesmas.** O PostgREST monta
+  uma instrução única e exige colunas uniformes; por isso a linha de lugares manda
+  `title`/`subtitle` vazios, que ninguém lê.
+- A coluna se chama `pages` e ali guarda **lugares**. É herança — é o único `jsonb`
+  da tabela, e renomear obrigaria a migrar o que já está gravado.
+- **Uma gravação vira dois eventos de realtime**, um por linha. Sem juntar, a outra
+  pessoa recarregava e era avisada duas vezes por gravação; `agendarPull()` coalesce
+  numa janela curta.
+
+Álbum salvo antes disso chega sem a chave `lugares` — `lugaresSalvos()` trata como
+lista vazia, o mesmo padrão de tolerância do `place` e dos ids de mídia.
 
 Uma página é `{ slots: [ …4… ] }` (`SLOTS_PER_PAGE`) e um slot é
 `{ photo, caption, date, place }`. O `jsonb` **não tem schema**: acrescentar um campo
@@ -260,76 +279,40 @@ cuidado ao inspecionar por CSSOM: a folha do CDN é cross-origin sem `crossorigi
 então `sheet.cssRules` **lança**, e um laço que engole a exceção pula a folha do
 Leaflet inteira — dando a impressão de que só as nossas regras existem.
 
-### Duas agregações diferentes
+### As notas dos lugares (separadas das fotos e do mapa)
 
-O mapa trabalha por **slot**: cada foto é um pino, e `coletarLugares()` devolve
-listas de slots. A aba de lugares trabalha por **lugar**: quatro fotos de Paris são
-uma linha só, e é `agruparLugares()` que faz isso. Elas não se substituem.
+O mapa trabalha por **slot** (`coletarLugares()` lê só `album.pages`). A aba de
+notas trabalha sobre **`album.lugares`** (linha `id = 'lugares'` na nuvem) —
+**completamente separada** das fotos e do mapa: nem todo lugar visitado numa foto
+vai receber nota, e o mapa não mostra selo de nota.
 
-`place.name` é texto livre, então **não existe entidade "lugar"** — quem dá
-identidade é `chaveLugar()`, que tira acentos, apara, colapsa espaços e baixa a
-caixa. Com isso "Paris", "paris " e "PARÍS" viram uma linha. "Paris, França"
-continua separada, porque é outro nome — e às vezes é exatamente o que se quer.
+- Cada entrada em `album.lugares` é `{ nome }` com campo opcional
+  `notas: { "<EU>": 1..5 }`. **Sem nota nenhuma, o campo `notas` sai do jsonb**
+  (`delete reg.notas`), mas o lugar continua na lista até ser apagado no modal.
+- `chaveLugar()` (sem acentos, aparada, espaços colapsados, minúsculas) dá
+  identidade para evitar duplicatas ("Bar do Zé" e "bar do ze" conflitam na
+  criação/edição).
+- `editandoLugar` guarda a **chave**, não o objeto: se a sincronização trocar
+  `album.lugares` com o modal aberto, o objeto antigo viraria órfão e a edição
+  gravaria no vazio.
+- **Migração automática de notas antigas (`migrarNotasAntigas()`):** em versões
+  anteriores as notas ficavam em `slot.place.notas`. No boot (`init()`) e no
+  `pullRemote()`, qualquer slot que ainda traga `place.notas` com notas válidas
+  tem essas notas migradas para `album.lugares` e o campo removido do slot;
+  lugares de fotos *sem* nota não entram na aba de notas. No `init()`, se algo
+  migrou, dispara `save()` para persistir as duas linhas já limpas.
+- **A média é das notas presentes**: se só um votou, a média é a nota dele. Lugar
+  sem nota vai para o **fim** da lista — cuidado com o sentido da comparação,
+  porque `true - false` é 1 e manda o item para depois.
+- **A estrela é desenhada em SVG, não o caractere `★`** — mesmo motivo do
+  triângulo de play: em boa parte dos Androids ele vira emoji colorido.
+- A linha do lugar **não é um `<button>`**: ela tem as estrelas dentro, e botão
+  dentro de botão não é HTML válido nem clica direito. Quem abre o modal de
+  edição (renomear/apagar) é `.lugar-abrir`.
 
-Duas regras que valem lembrar:
-
-- **A grafia exibida é a mais frequente**; no empate vale a que apareceu primeiro,
-  porque o `Map` preserva a ordem de inserção.
-- **A capa da linha é a primeira foto com mídia resolvida**, não a primeira foto:
-  um lugar escrito num slot vazio não deve deixar a linha sem imagem se outra foto
-  do mesmo lugar tiver uma.
-
-Um lugar só existe enquanto **algum slot o cita**: apagar a última foto de Paris
-apaga Paris da lista. Renomear uma foto de "Paris" para "Paris, França" divide o
-lugar em dois. Os dois comportamentos são consequência de o lugar ser texto no
-slot, e não uma entidade própria.
-
-### As notas dos lugares
-
-`place.notas` é `{ "<EU>": 1..5 }` e mora no próprio slot — **não** numa coluna
-nova. Uma coluna exigiria `alter table` rodado à mão no painel, e o modo de falha
-seria grave: o `saveMeta()` faz upsert com um conjunto **fixo** de colunas, então
-enquanto ela não existisse **nada salvaria**, nem legenda nem foto. No jsonb não há
-SQL nenhum a rodar.
-
-O preço é a desnormalização: um lugar mora em vários slots, então `darNota()`
-escreve em **todos** eles. O que segura a consistência não é lock nenhum — é a
-linha **única** do álbum, gravada de uma vez só. Não existe gravação parcial.
-
-- **`notasDoLugar()` funde as notas de todos os slots do lugar.** Elas deveriam ser
-  idênticas; quando uma foto entra depois da nota, ela vem sem, e a fusão preenche a
-  lacuna. Ler só o primeiro slot mostraria "sem nota" nesse caso.
-- **Sem nota nenhuma, o campo sai do jsonb** (`delete s.place.notas`), para um lugar
-  sem nota não carregar um objeto vazio para sempre.
-- **A média é das notas presentes**: se só um votou, a média é a nota dele. Lugar sem
-  nota vai para o **fim** da lista — cuidado com o sentido da comparação, porque
-  `true - false` é 1 e manda o item para depois.
-- **A estrela é desenhada em SVG, não o caractere `★`** — mesmo motivo do triângulo
-  de play: em boa parte dos Androids ele vira emoji colorido.
-- A linha do lugar **não é um `<button>`** como no mapa: ela passou a ter controles
-  dentro, e botão dentro de botão não é HTML válido nem clica direito. Quem navega é
-  o `.lugar-abrir`.
-
-Como o lugar é texto no slot e não entidade própria, as notas herdam o que já valia
-para o lugar: **apagar a última foto apaga o lugar e as notas junto**, e renomear uma
-foto divide o lugar em dois, cada um levando uma cópia das notas.
-
-**A nota acompanha o lugar aonde ele aparecer** — popup do mapa, popup de grupo e
-lista de "sem ponto". Duas coisas que isso impôs:
-
-- A nota é por LUGAR e o mapa trabalha por FOTO, então existe `mediasNoMapa`
-  (chave → média), montada **uma vez por renderização**. Chamar `agruparLugares()`
-  dentro do laço dos pinos seria quadrático: ela varre o álbum inteiro.
-- **O selo mora FORA do contêiner que trunca.** Dentro de um elemento com
-  `text-overflow:ellipsis` ele é cortado junto com o nome — some por completo num
-  celular estreito. Por isso `.lugar-nome` e `.pop-item-nome` são caixas flex com o
-  texto num `<span>` próprio, e o selo como irmão que não encolhe.
-
-O SVG da estrela mede `1em`, então quem decide o tamanho é o `font-size` — é o que
-deixa a mesma marcação servir para o controle de 18px e para o selo de 12px.
-
-Ordenar (`ORDEM`: nota, fotos, nome) é preferência **de cada aparelho**: fica no
-localStorage e nunca vai para a nuvem, igual à página aberta.
+Ordenar (`ORDEM`: `nota`, `nome`) é preferência **de cada aparelho**: fica no
+localStorage e nunca vai para a nuvem, igual à página aberta. Valores antigos
+salvos no localStorage (como `fotos`) caem de volta para `nota`.
 
 ### O livro
 

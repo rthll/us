@@ -322,8 +322,6 @@ html.solo .viewport{overflow:hidden}
 }
 .lugar-mini img,.lugar-mini video{width:100%;height:100%;object-fit:cover;display:block}
 .lugar-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
-/* O selo da nota fica FORA do texto que trunca: dentro do contêiner com
-   reticências ele era cortado junto com o nome num celular estreito. */
 .lugar-nome{display:flex;align-items:center;gap:5px;min-width:0;
   font-family:var(--serif);font-size:15px;font-weight:600}
 .lugar-nome-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -442,20 +440,28 @@ html.solo .viewport{overflow:hidden}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .place-row .btn{font-size:12px;padding:5px 10px;flex:0 0 auto}
 
-/* ── a linha de um lugar, com nota ──
-   Não é mais um <button> como no mapa: passou a ter controles DENTRO dela, e
-   botão dentro de botão não é HTML válido nem clica direito. A parte que
-   navega virou o `.lugar-abrir`. */
+/* ── a linha de um lugar, na aba de notas ──
+   Os lugares da aba de notas são independentes das fotos e do mapa: aqui só
+   vivem o nome e as notas do casal. Não é um <button> inteiro porque leva as
+   estrelas dentro — quem abre a edição (renomear/apagar) é `.lugar-abrir`. */
 .lugar-linha{
-  display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;
   background:var(--paper);border:1px solid oklch(88% 0.02 55);border-radius:12px;
-  padding:9px 13px 9px 9px;box-shadow:0 2px 8px oklch(45% 0.05 40 / .10);
+  padding:11px 14px;box-shadow:0 2px 8px oklch(45% 0.05 40 / .10);
 }
 .lugar-abrir{
-  flex:1 1 170px;min-width:0;display:flex;align-items:center;gap:12px;
+  flex:1 1 150px;min-width:0;display:flex;align-items:center;gap:7px;
   background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;
 }
+.lugar-abrir .lugar-edit{
+  flex:0 0 auto;font-size:12px;color:var(--ink-faint);opacity:.65;transition:opacity .18s,color .18s;
+}
 .lugar-abrir:hover .lugar-nome{color:var(--accent)}
+.lugar-abrir:hover .lugar-edit{opacity:1;color:var(--accent)}
+.add-lugar{display:flex;justify-content:center;margin:4px 0 2px}
+.add-lugar .btn{font-size:12.5px;padding:6px 14px}
+.lg-erro{font-size:12.5px;color:oklch(50% 0.14 25);background:oklch(95% 0.03 25);
+  border-radius:8px;padding:8px 11px;margin:0 0 12px;line-height:1.45}
 .media{
   flex:0 0 auto;font-family:var(--serif);font-size:18px;font-weight:600;color:var(--accent);
   line-height:1;padding:0 2px;
@@ -468,8 +474,7 @@ html.solo .viewport{overflow:hidden}
   border-top:1px solid oklch(93% 0.015 55);padding-top:7px;margin-top:1px;
 }
 .estrelas{display:flex;gap:2px;flex:0 0 auto}
-/* O SVG da estrela mede 1em, então quem manda no tamanho é o `font-size` —
-   é o que deixa a mesma marcação servir para o controle e para o selo. */
+/* O SVG da estrela mede 1em, então quem manda no tamanho é o `font-size`. */
 .estrela{
   display:flex;align-items:center;justify-content:center;width:26px;height:26px;
   background:none;border:none;padding:0;cursor:pointer;line-height:1;font-size:18px;
@@ -479,10 +484,6 @@ html.solo .viewport{overflow:hidden}
 .estrela:hover{transform:scale(1.14)}
 .outra{font-size:12px;color:var(--ink-soft);min-width:0;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
-/* O selo da nota, para o lugar levar a média aonde quer que ele apareça. */
-.nota-mini{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;
-  font-size:12px;font-weight:700;color:oklch(64% 0.13 78);white-space:nowrap}
 
 /* Por que ordenar. Fica acima da lista, e a escolha é de cada aparelho. */
 .ordem{display:flex;justify-content:center;gap:4px;margin:2px 0 4px}
@@ -613,6 +614,8 @@ html.solo .viewport{overflow:hidden}
   .estrela{width:44px;height:44px}
   /* O painel rola, então crescer aqui não custa altura do livro. */
   .ord{min-height:44px;display:inline-flex;align-items:center}
+  .add-lugar .btn{min-height:44px}
+  .lugar-abrir{min-height:44px}
   .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:20px}
 
   /* ── alvo dentro do livro ──
@@ -883,6 +886,23 @@ html.solo .viewport{overflow:hidden}
   </div>
 </div>
 
+<!-- criar / editar um lugar na aba de notas -->
+<div class="scrim" id="scrim-lugar">
+  <div class="modal">
+    <h2 id="lg-title">Novo lugar</h2>
+    <div class="lg-erro" id="lg-erro" hidden></div>
+    <div class="field">
+      <label for="lg-nome">Nome</label>
+      <input type="text" id="lg-nome" placeholder="o bar da esquina, aquele restaurante…" maxlength="60">
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost danger" type="button" id="lg-del" hidden>apagar</button>
+      <button class="btn ghost" type="button" id="lg-cancel">cancelar</button>
+      <button class="btn primary" type="button" id="lg-save">salvar</button>
+    </div>
+  </div>
+</div>
+
 <!-- confirmação -->
 <div class="scrim" id="scrim-confirm">
   <div class="modal">
@@ -961,6 +981,16 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 const BUCKET = 'fotos';
 const ROW_ID = 'main';
+/* Os lugares avaliados na aba de notas moram numa SEGUNDA LINHA da mesma
+   tabela, totalmente separados dos lugares das fotos e do mapa. As políticas
+   de RLS valem para a tabela inteira, então isso não custa SQL nenhum — e as
+   duas linhas viajam juntas: `.in()` para ler e um `upsert` com as duas para
+   gravar, que é um comando só.
+
+   A coluna se chama `pages` e aqui guarda os lugares das notas. É herança: é
+   o único `jsonb` que a tabela tem, e renomeá-la obrigaria a migrar o que já
+   existe. */
+const ROW_LUGARES = 'lugares';
 // Identifica esta aba para o realtime ignorar o eco das gravações próprias.
 const CLIENT_ID = Math.random().toString(36).slice(2);
 const LS_FLIPPED = LS_PREFIX + 'pagina';
@@ -1082,17 +1112,32 @@ const Cloud = {
   async session() { return (await this.sb.auth.getSession()).data.session; },
 
   async loadMeta() {
-    const { data, error } = await this.sb.from('album').select('*').eq('id', ROW_ID).maybeSingle();
+    const { data, error } = await this.sb.from('album').select('*').in('id', [ROW_ID, ROW_LUGARES]);
     if (error) throw error;
-    if (!data) return null;
-    return { title: data.title, subtitle: data.subtitle, pages: data.pages || [] };
+    const linhas = data || [];
+    const principal = linhas.find(r => r.id === ROW_ID);
+    // Sem a linha principal não há álbum — a dos lugares sozinha não conta.
+    if (!principal) return null;
+    const avulsos = linhas.find(r => r.id === ROW_LUGARES);
+    return {
+      title: principal.title, subtitle: principal.subtitle, pages: principal.pages || [],
+      lugares: avulsos && Array.isArray(avulsos.pages) ? avulsos.pages : [],
+    };
   },
 
   async saveMeta(obj) {
-    const { error } = await this.sb.from('album').upsert({
-      id: ROW_ID, title: obj.title, subtitle: obj.subtitle, pages: obj.pages,
-      updated_at: new Date().toISOString(), updated_by: CLIENT_ID,
-    });
+    const agora = new Date().toISOString();
+    // Um upsert com as duas linhas é UM comando: ou as duas gravam, ou
+    // nenhuma. É o que preserva a garantia que a linha única dava.
+    // As chaves têm que ser as mesmas nos dois objetos — o PostgREST monta uma
+    // instrução só e exige colunas uniformes. O `title`/`subtitle` da linha de
+    // lugares não é usado por ninguém; vai vazio.
+    const { error } = await this.sb.from('album').upsert([
+      { id: ROW_ID, title: obj.title, subtitle: obj.subtitle, pages: obj.pages,
+        updated_at: agora, updated_by: CLIENT_ID },
+      { id: ROW_LUGARES, title: '', subtitle: '', pages: obj.lugares || [],
+        updated_at: agora, updated_by: CLIENT_ID },
+    ]);
     if (error) throw error;
   },
 
@@ -1141,7 +1186,7 @@ const Cloud = {
 
   // As fotos já são removidas uma a uma por quem chama; aqui só resta
   // zerar a linha, que o save() seguinte reescreve com os padrões.
-  async wipe() { await this.sb.from('album').delete().eq('id', ROW_ID); },
+  async wipe() { await this.sb.from('album').delete().in('id', [ROW_ID, ROW_LUGARES]); },
 };
 
 let DB = Store;
@@ -1205,7 +1250,10 @@ async function processImage(file) {
 }
 
 /* ═══════════════ estado ═══════════════ */
-const album = { title: 'Nosso Álbum', subtitle: 'uma coleção dos nossos momentos favoritos', pages: [] };
+const album = { title: 'Nosso Álbum', subtitle: 'uma coleção dos nossos momentos favoritos',
+                pages: [], lugares: [] };
+// Álbum salvo antes desta linha existir chega sem `lugares`; vazio é o certo.
+const lugaresSalvos = saved => Array.isArray(saved && saved.lugares) ? saved.lugares : [];
 const urlCache = new Map();          // id da foto -> object URL / data URL
 let faces = [];                      // sequência de faces do livro
 let sheets = 0;                      // número de folhas físicas
@@ -1760,7 +1808,8 @@ function garantirLeaflet() {
 /* ── o que existe para mostrar ──
    Lugar sem coordenada não some: vai para a lista embaixo do mapa, com o
    convite para marcar o ponto. */
-const temPonto = s => !!(s.place && typeof s.place.lat === 'number' && typeof s.place.lon === 'number');
+const temCoord = o => !!(o && typeof o.lat === 'number' && typeof o.lon === 'number');
+const temPonto = s => temCoord(s && s.place);
 
 function coletarLugares() {
   const comPonto = [], semPonto = [];
@@ -1801,28 +1850,10 @@ function agruparPontos(itens, zoom) {
   return grupos;
 }
 
-/* A nota é por LUGAR e o mapa trabalha por FOTO, então ele precisa de uma
-   consulta: chave do lugar -> média. É montada uma vez por renderização, não
-   por pino — `agruparLugares()` varre o álbum inteiro, e chamá-la dentro do
-   laço dos pinos seria quadrático. */
-let mediasNoMapa = new Map();
-const mediasPorChave = () =>
-  new Map(agruparLugares().map(g => [g.chave, mediaDe(notasDoLugar(g))]));
-
-function mediaDoSlot(s) {
-  if (!s.place) return null;
-  const m = mediasNoMapa.get(chaveLugar(s.place.name));
-  return typeof m === 'number' ? m : null;
-}
-
-const seloNota = m => m === null ? '' :
-  `<span class="nota-mini">${SVG_ESTRELA}${fmtMedia(m)}</span>`;
-
 let mapa = null, camadaPinos = null, mapaAssinatura = '', pontosNoMapa = [];
 
 function renderMapa() {
   const d = coletarLugares();
-  mediasNoMapa = mediasPorChave();
   const nada = !d.comPonto.length && !d.semPonto.length;
   pintarLista(d, !nada);
   if (nada) return;                    // álbum sem lugar nenhum não puxa o CDN
@@ -1891,7 +1922,6 @@ function popupGrupoHTML(itens) {
         <span class="pop-item-txt">
           <span class="pop-item-nome">
             <span class="pop-item-nome-txt">${esc(s.place.name)}</span>
-            ${seloNota(mediaDoSlot(s))}
           </span>
           <span class="pop-item-cap">${esc(s.caption || s.date || `página ${pi + 1}`)}</span>
         </span>
@@ -1901,11 +1931,9 @@ function popupGrupoHTML(itens) {
 
 function popupHTML(pi, s) {
   const media = !!(s.photo && urlCache.get(s.photo));
-  const nota = mediaDoSlot(s);
   return `<div class="pop">
     ${media ? `<div class="pop-mini">${miniLugar(s)}</div>` : ''}
     <div class="pop-nome">${esc(s.place.name)}</div>
-    ${nota === null ? '' : `<div class="pop-dt">${seloNota(nota)}</div>`}
     ${s.caption ? `<div class="pop-cap">${esc(s.caption)}</div>` : ''}
     ${s.date ? `<div class="pop-dt">${esc(s.date)}</div>` : ''}
     <button class="btn" data-ir="${pi}">ver no álbum</button>
@@ -1936,8 +1964,7 @@ function pintarLista(d, comMapa) {
       <button class="lugar-item" data-page="${pi}" data-slot="${si}">
         <span class="lugar-mini">${miniLugar(s)}</span>
         <span class="lugar-txt">
-          <span class="lugar-nome"><span class="lugar-nome-txt">${esc(s.place.name)}</span>${
-            seloNota(mediaDoSlot(s))}</span>
+          <span class="lugar-nome"><span class="lugar-nome-txt">${esc(s.place.name)}</span></span>
           ${s.caption ? `<span class="lugar-cap">${esc(s.caption)}</span>` : ''}
           <span class="lugar-dt">${esc(s.date || `página ${pi + 1}`)}</span>
         </span>
@@ -1971,86 +1998,108 @@ function irParaFoto(pi) {
   else goTo(clamp(k % 2 ? (k + 1) / 2 : k / 2, 0, sheets));
 }
 
-/* ═══════════════ os lugares, agrupados ═══════════════
-   O mapa trabalha por SLOT: cada foto é um pino. Aqui é por LUGAR — várias
-   fotos de Paris são uma linha só. São agregações diferentes de propósito.
+/* ═══════════════ notas dos lugares ═══════════════
+   Totalmente separado das fotos e do mapa: nem todo lugar visitado numa foto
+   precisa de nota. Só aparece aqui o que o casal criar nesta aba — armazenado
+   em `album.lugares` (linha `ROW_LUGARES` na nuvem), cada item com `{ nome }`
+   e, quando avaliado, `notas: { "<EU>": 1..5 }`.
 
-   `place.name` é texto livre, então não existe entidade "lugar": quem dá
-   identidade é a chave normalizada. Sem acento e em minúsculas, "Paris",
-   "paris " e "PARÍS" viram a mesma linha; "Paris, França" continua sendo
-   outra, porque é outro nome — e às vezes é isso mesmo que se quer. */
+   A chave normalizada evita duplicatas por acento, espaço ou maiúsculas
+   ("Bar do Zé" e "bar do ze" são o mesmo lugar). */
 const chaveLugar = nome => String(nome || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .trim().toLowerCase().replace(/\s+/g, ' ');
 
-function agruparLugares() {
-  const porChave = new Map();
-  album.pages.forEach((p, pi) => p.slots.forEach((s, si) => {
-    const nome = s.place && s.place.name;
-    const chave = chaveLugar(nome);
-    if (!chave) return;
-    let g = porChave.get(chave);
-    if (!g) { g = { chave, fotos: [], grafias: new Map() }; porChave.set(chave, g); }
-    g.fotos.push({ pi, si, s });
-    g.grafias.set(nome, (g.grafias.get(nome) || 0) + 1);
-  }));
+const registroDe = chave => album.lugares.find(l => chaveLugar(l.nome) === chave);
 
-  const lista = [...porChave.values()];
-  lista.forEach(g => {
-    // A grafia exibida é a mais frequente. Empate fica com a que apareceu
-    // primeiro, porque o Map preserva a ordem de inserção.
-    let melhor = '', max = -1;
-    g.grafias.forEach((n, nome) => { if (n > max) { max = n; melhor = nome; } });
-    g.nome = melhor;
-    g.comPonto = g.fotos.some(f => temPonto(f.s));
-    // A miniatura é a da primeira foto que TEM mídia resolvida: um lugar
-    // escrito num slot vazio não deve deixar a linha sem imagem se outra foto
-    // do mesmo lugar tiver uma.
-    g.capa = g.fotos.find(f => f.s.photo && urlCache.get(f.s.photo)) || g.fotos[0];
-    delete g.grafias;
+function notasValidas(notas) {
+  const out = {};
+  if (!notas || typeof notas !== 'object') return out;
+  Object.keys(notas).forEach(k => {
+    const v = notas[k];
+    if (typeof v === 'number' && v >= 1 && v <= 5) out[k] = v;
   });
-  // Por ora, os mais visitados primeiro. Na etapa da nota isto passa a ser a
-  // média.
-  return lista.sort((a, b) => b.fotos.length - a.fotos.length ||
-    a.nome.localeCompare(b.nome, 'pt-BR'));
+  return out;
 }
 
-/* ── as notas ──
-   Ficam no próprio `place`, e não numa coluna nova, porque uma coluna exigiria
-   `alter table` rodado à mão no painel — e o `saveMeta()` faz upsert com um
-   conjunto FIXO de colunas: enquanto ela não existisse, nada salvaria, nem
-   legenda nem foto. Aqui não há SQL nenhum e o jsonb já aceita o campo.
-
-   O preço é a desnormalização: um lugar mora em vários slots, então dar nota
-   escreve em todos eles. O que segura a consistência não é um lock — é a
-   linha ÚNICA do álbum, gravada de uma vez só. Não existe gravação parcial. */
-
-// Junta as notas de todos os slots do lugar. Elas deveriam ser idênticas; se
-// uma foto entrou depois da nota, ela vem sem — e a fusão preenche a lacuna.
-const notasDoLugar = g => Object.assign({}, ...g.fotos.map(f => (f.s.place && f.s.place.notas) || {}));
-
 function mediaDe(notas) {
-  const vs = Object.values(notas).filter(n => typeof n === 'number' && n >= 1 && n <= 5);
+  const vs = Object.values(notasValidas(notas));
   return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
 }
 
 // 4 vira "4"; 4.5 vira "4,5". Vírgula, não ponto.
 const fmtMedia = m => (Math.round(m * 10) / 10).toFixed(m % 1 ? 1 : 0).replace('.', ',');
 
+/* Antes desta separação, as notas moravam dentro de `slot.place.notas`.
+   Ao abrir um álbum antigo, trazemos para `album.lugares` apenas os lugares de
+   fotos que JÁ tinham nota — assim nenhuma avaliação já dada se perde, mas os
+   lugares sem nota continuam fora da aba. Devolve `true` se algo migrou. */
+function migrarNotasAntigas() {
+  const antigos = new Map();
+  let limpouSlot = false;
+  album.pages.forEach(p => p.slots.forEach(s => {
+    if (!s.place || !s.place.notas) return;
+    const validas = notasValidas(s.place.notas);
+    const chave = chaveLugar(s.place.name);
+    if (chave && Object.keys(validas).length) {
+      let g = antigos.get(chave);
+      if (!g) { g = { grafias: new Map(), notas: {} }; antigos.set(chave, g); }
+      g.grafias.set(s.place.name, (g.grafias.get(s.place.name) || 0) + 1);
+      Object.assign(g.notas, validas);
+    }
+    delete s.place.notas;
+    limpouSlot = true;
+  }));
+  if (!limpouSlot) return false;
+
+  antigos.forEach((g, chave) => {
+    const reg = registroDe(chave);
+    if (reg) {
+      // Nota já existente em `album.lugares` tem prioridade sobre a antiga do slot.
+      reg.notas = Object.assign({}, g.notas, notasValidas(reg.notas));
+    } else {
+      let nome = '', max = -1;
+      g.grafias.forEach((n, txt) => { if (n > max) { max = n; nome = txt; } });
+      album.lugares.push({ nome, notas: g.notas });
+    }
+  });
+  return true;
+}
+
+/* Remove eventuais duplicatas de chave em `album.lugares` (se chegarem de fora)
+   e devolve a lista pronta para exibir. */
+function listarLugares() {
+  const porChave = new Map();
+  album.lugares.forEach(l => {
+    const chave = chaveLugar(l && l.nome);
+    if (!chave) return;
+    const notas = notasValidas(l.notas);
+    const ja = porChave.get(chave);
+    if (!ja) {
+      porChave.set(chave, { chave, nome: l.nome.trim(), notas, media: mediaDe(notas) });
+    } else {
+      ja.notas = Object.assign({}, notas, ja.notas);
+      ja.media = mediaDe(ja.notas);
+    }
+  });
+  return [...porChave.values()];
+}
+
 function darNota(chave, n) {
   if (!EU) return;
+  const reg = registroDe(chave);
+  if (!reg) return;
+  const notas = notasValidas(reg.notas);
   let mudou = false;
-  album.pages.forEach(p => p.slots.forEach(s => {
-    if (!s.place || chaveLugar(s.place.name) !== chave) return;
-    const notas = Object.assign({}, s.place.notas);
-    if (n === null) { if (EU in notas) { delete notas[EU]; mudou = true; } }
-    else if (notas[EU] !== n) { notas[EU] = n; mudou = true; }
-    // Sem nota nenhuma, o campo sai — jsonb limpo, e um lugar sem nota não
-    // carrega um objeto vazio para sempre.
-    if (Object.keys(notas).length) s.place.notas = notas;
-    else delete s.place.notas;
-  }));
+  if (n === null) {
+    if (EU in notas) { delete notas[EU]; mudou = true; }
+  } else if (notas[EU] !== n) {
+    notas[EU] = n; mudou = true;
+  }
   if (!mudou) return;
+  // Sem nota nenhuma, o campo sai — jsonb limpo, e o lugar continua na lista.
+  if (Object.keys(notas).length) reg.notas = notas;
+  else delete reg.notas;
   save();
   renderNotas();
 }
@@ -2069,33 +2118,87 @@ const estrelasHTML = (chave, minha) => `<div class="estrelas" data-chave="${esc(
 /* Como ordenar é preferência de cada aparelho, igual à página aberta: fica no
    localStorage e nunca vai para a nuvem. */
 const ORDENS = {
-  nota:  (a, b) => (a.media === null) - (b.media === null) || (b.media || 0) - (a.media || 0) ||
-                   b.fotos.length - a.fotos.length || a.nome.localeCompare(b.nome, 'pt-BR'),
-  fotos: (a, b) => b.fotos.length - a.fotos.length || a.nome.localeCompare(b.nome, 'pt-BR'),
-  nome:  (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'),
+  nota: (a, b) => (a.media === null) - (b.media === null) || (b.media || 0) - (a.media || 0) ||
+                  a.nome.localeCompare(b.nome, 'pt-BR'),
+  nome: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR'),
 };
-const ROTULO_ORDEM = { nota: 'nota', fotos: 'fotos', nome: 'nome' };
+const ROTULO_ORDEM = { nota: 'nota', nome: 'nome' };
 const LS_ORDEM = LS_PREFIX + 'ordem';
 let ORDEM = 'nota';
 try { if (ORDENS[localStorage.getItem(LS_ORDEM)]) ORDEM = localStorage.getItem(LS_ORDEM); } catch (e) {}
 
+/* ── criar / editar um lugar na aba de notas ──
+   `editandoLugar` guarda a CHAVE de quem está sendo editado, não o objeto: se
+   a sincronização trocar `album.lugares` com o modal aberto, o objeto antigo
+   viraria órfão e a edição gravaria no vazio. */
+let editandoLugar = null;
+
+function abrirLugar(chave) {
+  editandoLugar = chave || null;
+  const reg = chave && registroDe(chave);
+  $('#lg-title').textContent = reg ? 'Editar lugar' : 'Novo lugar';
+  $('#lg-nome').value = reg ? reg.nome : '';
+  $('#lg-del').hidden = !reg;
+  $('#lg-erro').hidden = true;
+  openScrim('#scrim-lugar');
+  setTimeout(() => $('#lg-nome').focus(), 120);
+}
+
+function erroLugar(msg) {
+  $('#lg-erro').textContent = msg;
+  $('#lg-erro').hidden = false;
+}
+
+$('#lg-nome').addEventListener('input', () => { $('#lg-erro').hidden = true; });
+$('#lg-nome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#lg-save').click(); } });
+$('#lg-cancel').onclick = closeAll;
+$('#lg-save').onclick = () => {
+  const nome = $('#lg-nome').value.trim();
+  const chave = chaveLugar(nome);
+  if (!chave) { erroLugar('Escreva um nome para o lugar.'); return; }
+  const reg = editandoLugar && registroDe(editandoLugar);
+  const conflito = album.lugares.find(l => chaveLugar(l.nome) === chave && l !== reg);
+  if (conflito) { erroLugar('Já existe um lugar com esse nome na lista.'); return; }
+  if (reg) reg.nome = nome;                    // renomear leva as notas junto
+  else album.lugares.push({ nome });
+  save();
+  renderNotas();
+  closeAll();
+};
+$('#lg-del').onclick = async () => {
+  const chave = editandoLugar;
+  const reg = chave && registroDe(chave);
+  if (!reg) return;
+  const nome = reg.nome;
+  const ok = await confirmDialog('Apagar este lugar?',
+    `"${nome}" sai da lista, com a nota que estiver nele. Isso não pode ser desfeito.`);
+  if (!ok) return;
+  album.lugares = album.lugares.filter(l => chaveLugar(l.nome) !== chave);
+  editandoLugar = null;
+  save();
+  renderNotas();
+};
+
 function renderNotas() {
-  const lugares = agruparLugares();
+  const lugares = listarLugares();
   const box = $('#notas-lista');
+  const botao = '<div class="add-lugar"><button class="btn" type="button" id="btn-add-lugar">' +
+                '+ lugar</button></div>';
   if (!lugares.length) {
-    box.innerHTML = `<div class="vazio">nenhum lugar ainda.<br>
-      escreva onde uma foto foi tirada e ela aparece aqui.</div>`;
+    box.innerHTML = `<div class="vazio">nenhum lugar nas notas ainda.<br>
+      acrescente um lugar aqui para vocês dois avaliarem.</div>` + botao;
     return;
   }
-  lugares.forEach(g => { g.notas = notasDoLugar(g); g.media = mediaDe(g.notas); });
   // Na ordem por nota, quem não tem nota vai para o FIM — daí a comparação ser
   // (a === null) - (b === null), e não o contrário: `true - false` é 1, e 1
   // manda `a` para depois.
   lugares.sort(ORDENS[ORDEM] || ORDENS.nota);
 
-  const fotos = lugares.reduce((n, g) => n + g.fotos.length, 0);
-  box.innerHTML = `<p class="lead">${lugares.length === 1 ? 'um lugar' : lugares.length + ' lugares'}` +
-    ` · ${fotos === 1 ? 'uma foto' : fotos + ' fotos'}</p>` +
+  const avaliados = lugares.filter(g => g.media !== null).length;
+  const resumo = (lugares.length === 1 ? 'um lugar' : lugares.length + ' lugares') +
+    (avaliados ? ` · ${avaliados === 1 ? 'um avaliado' : avaliados + ' avaliados'}` : '');
+  box.innerHTML = `<p class="lead">${resumo}</p>` +
+    botao +
     `<div class="ordem">${Object.keys(ORDENS).map(k =>
       `<button class="ord${k === ORDEM ? ' on' : ''}" type="button" data-ord="${k}">` +
       `${ROTULO_ORDEM[k]}</button>`).join('')}</div>` +
@@ -2104,13 +2207,9 @@ function renderNotas() {
       const outras = Object.keys(g.notas).filter(k => k !== EU).map(k => g.notas[k]);
       return `
       <div class="lugar-linha">
-        <button class="lugar-abrir" type="button" data-page="${g.capa.pi}">
-          <span class="lugar-mini">${miniLugar(g.capa.s)}</span>
-          <span class="lugar-txt">
-            <span class="lugar-nome"><span class="lugar-nome-txt">${esc(g.nome)}</span></span>
-            <span class="lugar-cap">${g.fotos.length === 1 ? 'uma foto' : g.fotos.length + ' fotos'}</span>
-            ${g.comPonto ? '' : '<span class="lugar-dt">sem ponto no mapa</span>'}
-          </span>
+        <button class="lugar-abrir" type="button" data-chave="${esc(g.chave)}" title="Editar lugar">
+          <span class="lugar-nome"><span class="lugar-nome-txt">${esc(g.nome)}</span></span>
+          <span class="lugar-edit" aria-hidden="true">✎</span>
         </button>
         <span class="media${g.media === null ? ' vazia' : ''}" title="nota final">${
           g.media === null ? 'sem nota' : fmtMedia(g.media)}</span>
@@ -2125,6 +2224,7 @@ function renderNotas() {
 }
 
 $('#notas-lista').addEventListener('click', e => {
+  if (e.target.closest('#btn-add-lugar')) { abrirLugar(null); return; }
   const ord = e.target.closest('.ord');
   if (ord) {
     ORDEM = ord.dataset.ord;
@@ -2138,13 +2238,13 @@ $('#notas-lista').addEventListener('click', e => {
     const n = +est.dataset.n;
     // Tocar de novo na mesma estrela tira a nota — é como se desfaz sem um
     // botão extra em cada linha.
-    const g = agruparLugares().find(x => x.chave === chave);
-    const minha = g && notasDoLugar(g)[EU];
+    const reg = registroDe(chave);
+    const minha = reg && notasValidas(reg.notas)[EU];
     darNota(chave, minha === n ? null : n);
     return;
   }
   const abrir = e.target.closest('.lugar-abrir');
-  if (abrir) irParaFoto(+abrir.dataset.page);
+  if (abrir && abrir.dataset.chave !== undefined) abrirLugar(abrir.dataset.chave);
 });
 
 /* ═══════════════ interações no livro ═══════════════ */
@@ -2270,13 +2370,14 @@ async function removePage(i) {
 }
 
 $('#btn-clear').onclick = async () => {
-  const ok = await confirmDialog('Limpar o álbum inteiro?', 'Todas as fotos, vídeos, legendas, datas e páginas serão apagados definitivamente.');
+  const ok = await confirmDialog('Limpar o álbum inteiro?', 'Todas as fotos, vídeos, legendas, datas, páginas e notas serão apagados definitivamente.');
   if (!ok) return;
   for (const p of album.pages) for (const s of p.slots) if (s.photo) await dropPhoto(s.photo);
   await DB.wipe();
   album.title = 'Nosso Álbum';
   album.subtitle = 'uma coleção dos nossos momentos favoritos';
   album.pages = Array.from({ length: 4 }, newPage);
+  album.lugares = [];
   flipped = 0; angles = [];
   rebuild();
   normalizeHalf();
@@ -2553,7 +2654,8 @@ async function flush() {
   setSync('saving', 'salvando…');
   let ok = true;
   try {
-    await DB.saveMeta({ title: album.title, subtitle: album.subtitle, pages: album.pages });
+    await DB.saveMeta({ title: album.title, subtitle: album.subtitle,
+                        pages: album.pages, lugares: album.lugares });
   } catch (e) { ok = false; console.error(e); }
   salvando = false;
   if (ok) {
@@ -2635,9 +2737,19 @@ function watchRemote() {
       // Ignora o eco da própria gravação.
       if (payload.new && payload.new.updated_by === CLIENT_ID) return;
       if (document.querySelector('.scrim.on')) { pendingRemote = true; return; }
-      pullRemote();
+      agendarPull();
     })
     .subscribe();
+}
+
+/* Uma gravação mexe nas DUAS linhas, e o realtime avisa uma vez por linha.
+   Sem juntar, o álbum recarregaria e avisaria duas vezes por gravação da outra
+   pessoa. A janela é curta — o suficiente para os dois eventos do mesmo
+   upsert caberem nela. */
+let pullT = null;
+function agendarPull() {
+  clearTimeout(pullT);
+  pullT = setTimeout(pullRemote, 200);
 }
 
 async function pullRemote() {
@@ -2648,6 +2760,8 @@ async function pullRemote() {
   album.title = saved.title || album.title;
   album.subtitle = saved.subtitle !== undefined ? saved.subtitle : album.subtitle;
   album.pages = saved.pages;
+  album.lugares = lugaresSalvos(saved);
+  migrarNotasAntigas();
   await hydratePhotos();
   rebuild();
   flipped = clamp(flipped, 0, sheets);
@@ -2718,10 +2832,13 @@ async function hydratePhotos() {
   try { saved = await DB.loadMeta(); }
   catch (e) { console.error(e); setSync('bad', 'erro ao carregar'); }
 
+  let migrou = false;
   if (saved && Array.isArray(saved.pages) && saved.pages.length) {
     album.title = saved.title || album.title;
     album.subtitle = saved.subtitle !== undefined ? saved.subtitle : album.subtitle;
     album.pages = saved.pages;
+    album.lugares = lugaresSalvos(saved);
+    migrou = migrarNotasAntigas();
   } else {
     album.pages = Array.from({ length: 4 }, newPage);
   }
@@ -2730,6 +2847,7 @@ async function hydratePhotos() {
   half = pos[1] ? 1 : 0;
 
   await hydratePhotos();
+  if (migrou) save();
 
   rebuild();
   flipped = clamp(flipped, 0, sheets);
