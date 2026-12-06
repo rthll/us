@@ -1,0 +1,151 @@
+/* ── lista de lugares sem ponto (no painel do mapa) ── */
+.lugar-item{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);
+  background:var(--paper);border:1px solid oklch(88% 0.02 55);border-radius:12px;
+  padding:9px 13px 9px 9px;cursor:pointer;
+  box-shadow:0 2px 8px oklch(45% 0.05 40 / .10);transition:transform .18s,box-shadow .18s;
+}
+.lugar-item:hover{transform:translateY(-1px);box-shadow:0 5px 14px oklch(45% 0.05 40 / .16)}
+.lugar-mini{
+  flex:0 0 auto;width:52px;height:52px;border-radius:8px;overflow:hidden;background:var(--slot);
+  display:flex;align-items:center;justify-content:center;color:oklch(72% 0.05 35);
+  box-shadow:0 0 0 1px oklch(82% 0.03 45 / .6);
+}
+.lugar-mini img,.lugar-mini video{width:100%;height:100%;object-fit:cover;display:block}
+.lugar-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lugar-cap{font-size:12.5px;font-style:italic;color:var(--ink-soft);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lugar-dt{font-size:11.5px;color:var(--ink-faint);letter-spacing:.06em}
+
+/* ── o mapa ── */
+.mapa-canvas{
+  height:clamp(240px, 56dvh, 520px);border-radius:14px;overflow:hidden;
+  box-shadow:0 3px 14px oklch(45% 0.05 40 / .16), 0 0 0 1px oklch(88% 0.02 55);
+}
+/* Os ladrilhos do OSM chegam num azul-esverdeado que briga com o papel do
+   álbum. O filtro os traz para a mesma paleta e custa uma linha. */
+.leaflet-tile-pane{filter:sepia(.32) saturate(.86) brightness(1.04)}
+.leaflet-container{font-family:var(--sans);background:var(--bg-deep)}
+.leaflet-container a{color:var(--accent)}
+.leaflet-container .leaflet-control-attribution{font-size:10px;background:oklch(99% 0.006 75 / .82)}
+/* O +/- do Leaflet chega quadrado e branco-puro, do lado de botões redondos
+   em papel. Só as cores e os cantos mudam — a mecânica é dele.
+
+   Cada regra precisa da gêmea em `.leaflet-touch` porque o Leaflet redefine
+   TUDO isto ali (borda, sombra, tamanho e cantos) com um seletor mais
+   específico, e num aparelho de toque é essa versão que vale. */
+.leaflet-bar,.leaflet-touch .leaflet-bar{border:none;box-shadow:0 2px 9px oklch(45% 0.05 40 / .22)}
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{background:oklch(99% 0.006 75);color:var(--ink);
+  border-bottom-color:oklch(90% 0.02 55)}
+.leaflet-bar a:hover,.leaflet-touch .leaflet-bar a:hover{background:oklch(97% 0.02 40);color:var(--ink)}
+.leaflet-bar a:first-child,.leaflet-touch .leaflet-bar a:first-child{border-radius:9px 9px 0 0}
+.leaflet-bar a:last-child,.leaflet-touch .leaflet-bar a:last-child{border-radius:0 0 9px 9px}
+.pino{width:46px;height:54px}
+.pino-quadro{
+  display:flex;align-items:center;justify-content:center;
+  width:46px;height:46px;border-radius:9px;overflow:hidden;
+  background:var(--paper);color:oklch(72% 0.05 35);
+  box-shadow:0 0 0 2.5px var(--paper), 0 3px 9px oklch(30% 0.05 40 / .38);
+}
+.pino-quadro img,.pino-quadro video{width:100%;height:100%;object-fit:cover;display:block}
+/* A pontinha que ancora o pino no ponto exato. O Leaflet já põe
+   `position:absolute` no ícone, então o ::after se ancora nele. */
+.pino::after{
+  content:'';position:absolute;left:50%;top:44px;transform:translateX(-50%);
+  border-style:solid;border-width:9px 6px 0 6px;
+  border-color:var(--paper) transparent transparent transparent;
+  filter:drop-shadow(0 2px 2px oklch(30% 0.05 40 / .3));
+}
+/* O contador de um pino que junta várias fotos. O `.pino` já é posicionado
+   pelo Leaflet (`.leaflet-marker-icon` é absolute), então o selo se ancora nele. */
+.pino-conta{
+  position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;
+  border-radius:99px;background:var(--accent);color:oklch(97% 0.01 70);
+  font-size:11px;font-weight:700;line-height:20px;text-align:center;
+  box-shadow:0 0 0 2px var(--paper), 0 2px 5px oklch(30% 0.05 40 / .35);
+}
+.leaflet-popup-content-wrapper{border-radius:12px;background:var(--paper);color:var(--ink);
+  box-shadow:0 8px 26px oklch(30% 0.05 40 / .30)}
+.leaflet-popup-tip{background:var(--paper)}
+.leaflet-popup-content{margin:11px 13px;min-width:154px}
+.pop-mini{display:flex;align-items:center;justify-content:center;
+  width:100%;height:96px;border-radius:8px;overflow:hidden;background:var(--slot);
+  color:oklch(72% 0.05 35);margin-bottom:8px}
+.pop-mini img,.pop-mini video{width:100%;height:100%;object-fit:cover;display:block}
+.pop-nome{font-family:var(--serif);font-size:15px;font-weight:600;line-height:1.25}
+.pop-cap{font-size:12.5px;font-style:italic;color:var(--ink-soft);margin-top:3px;line-height:1.4}
+.pop-dt{font-size:11.5px;color:var(--ink-faint);letter-spacing:.06em;margin-top:3px}
+.pop .btn{margin-top:10px;font-size:12px;padding:6px 11px;width:100%}
+.pop-grupo{min-width:196px}
+/* Rola por dentro: um grupo de oito fotos não pode virar um popup de tela cheia.
+   O teto acompanha a ALTURA da tela porque o mapa também acompanha
+   (`clamp(240px, 56dvh, 520px)`) e o `.mapa-canvas` corta o que sobra: no
+   celular deitado o popup de 263px não cabia num mapa de 240px, e o autoPan
+   do Leaflet não tem como resolver um popup maior que o próprio mapa. */
+.pop-lista{display:flex;flex-direction:column;gap:5px;overflow-y:auto;margin-top:9px;
+  max-height:min(212px, 26dvh)}
+.pop-item{
+  display:flex;align-items:center;gap:9px;width:100%;text-align:left;font:inherit;color:var(--ink);
+  background:oklch(97.5% 0.008 70);border:1px solid oklch(90% 0.02 55);border-radius:9px;
+  padding:5px 8px 5px 5px;cursor:pointer;
+}
+.pop-item:hover{background:oklch(95% 0.02 50)}
+.pop-item-mini{display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:36px;height:36px;border-radius:6px;overflow:hidden;background:var(--slot);
+  color:oklch(72% 0.05 35);font-size:11px}
+.pop-item-mini img,.pop-item-mini video{width:100%;height:100%;object-fit:cover;display:block}
+.pop-item-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pop-item-nome{display:flex;align-items:center;gap:5px;min-width:0;
+  font-family:var(--serif);font-size:13px;font-weight:600}
+.pop-item-nome-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop-item-cap{font-size:11.5px;font-style:italic;color:var(--ink-soft);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── escolher o ponto, dentro do editor da foto ──
+   Ocupa o lugar da drop-zone em vez de abrir um segundo modal: `closeAll()`
+   fecha TODOS os scrims de uma vez, então um modal sobre o outro fecharia os
+   dois no primeiro Escape. */
+.pick{margin-bottom:0}
+.pick-search{display:flex;gap:6px;margin-bottom:8px}
+.pick-search input{
+  flex:1;min-width:0;font-family:var(--sans);font-size:13.5px;color:var(--ink);
+  background:oklch(97.5% 0.008 70);border:1px solid oklch(88% 0.02 55);border-radius:9px;padding:7px 10px;
+}
+.pick-search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px oklch(58% 0.09 25 / .14)}
+.pick-search .btn{font-size:12.5px;padding:6px 12px;flex:0 0 auto}
+.pick-box{position:relative;border-radius:11px;overflow:hidden;box-shadow:0 0 0 1px oklch(88% 0.02 55)}
+/* Overlay dentro do `.pick-box`: mostrar resultados NÃO aumenta a altura do
+   modal, preservando o escolhedor sem rolagem no celular deitado. */
+.pick-res{
+  position:absolute;left:0;right:0;top:0;max-height:100%;overflow-y:auto;z-index:600;
+  background:oklch(99% 0.008 70 / .96);backdrop-filter:blur(4px);
+  border-bottom:1px solid oklch(86% 0.02 55);box-shadow:0 6px 18px oklch(30% 0.05 40 / .22);
+  display:flex;flex-direction:column;
+}
+.pick-res-item{
+  width:100%;text-align:left;background:none;border:none;border-bottom:1px solid oklch(92% 0.015 55);
+  padding:9px 11px;cursor:pointer;font-family:var(--sans);color:var(--ink);
+  display:flex;flex-direction:column;gap:1px;
+}
+.pick-res-item:last-child{border-bottom:none}
+.pick-res-item:hover{background:oklch(95% 0.02 50)}
+.pick-res-nome{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-res-sub{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-res-msg{padding:10px 12px;font-size:12.5px;font-style:italic;color:var(--ink-soft);text-align:center}
+/* Altura, não proporção: numa tela baixa o 4/3 da drop-zone empurraria os
+   botões do escolhedor para fora do alcance. */
+.pick-map{height:clamp(150px, 34dvh, 270px)}
+/* A mira fica FIXA no centro e o mapa desliza por baixo. Num dedo isso é
+   muito mais preciso do que acertar e arrastar um pino. */
+.pick-mira{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:26px;height:26px;pointer-events:none;z-index:500}
+.pick-mira::before,.pick-mira::after{content:'';position:absolute;background:var(--accent);
+  box-shadow:0 0 0 1.5px oklch(99% 0.006 75 / .9)}
+.pick-mira::before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+.pick-mira::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+.pick-dica{font-size:11.5px;color:var(--ink-faint);text-align:center;margin:7px 0 0}
+.pick-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:9px}
+.place-row{display:flex;align-items:center;gap:8px;margin-top:5px}
+.place-status{flex:1;min-width:0;font-size:12px;color:var(--ink-faint);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place-row .btn{font-size:12px;padding:5px 10px;flex:0 0 auto}

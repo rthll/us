@@ -9,33 +9,49 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## O que é
 
 Álbum de fotos e vídeos de casal: um livro folheável em 3D, para duas pessoas,
-sincronizado entre aparelhos. **Todo o app é o `index.html`** (~3350 linhas: CSS,
-HTML e JS num arquivo só). Não há build, bundler, dependências, `package.json` nem
-testes automatizados. Editar o arquivo e recarregar é o ciclo de desenvolvimento
+sincronizado entre aparelhos. Construído em **HTML + CSS separado + ES Modules
+nativos**, sem build, bundler, dependências, `package.json` nem testes
+automatizados. Editar e recarregar continua sendo o ciclo de desenvolvimento
 inteiro.
 
-Arquivos: `index.html` (o app), `manifest.json` + `icon-192.png` / `icon-512.png` /
-`apple-touch-icon.png` (PWA instalável), `supabase-setup.sql` (roda no painel do
-Supabase, não é servido), `vercel.json` (headers).
+Arquivos:
+- `index.html` — estrutura HTML (~235 linhas), links CSS e `<script type="module" src="./js/app.js">`.
+- `styles/` — 6 folhas carregadas em ordem fixa de cascata: `base.css`, `book.css`,
+  `map.css`, `notes.css`, `modals.css` e `responsive.css` (todos os `@media`).
+- `js/` — 11 módulos nativos em grafo acíclico (100% encapsulados, sem expor nada
+  em `window`):
+  - `config.js` (constantes, `SUPABASE_URL`/`SUPABASE_ANON_KEY`, helpers puros)
+  - `state.js` (`album`, `urlCache`, `sheetEls`, objeto mutável `state` e `hooks`)
+  - `ui.js` (`toast`, `pararVideo`, `openScrim`, `closeAll`, `registerCloseHook`, `confirmDialog`)
+  - `storage.js` (`Store`, `Cloud` com XHR, `processMedia`, `setPhoto`, `dropPhoto`, `hydratePhotos`)
+  - `sync.js` (`setSync`, `saveLocalPos`, `save`, `flush`, `showGate`, `watchRemote`, `pullRemote`)
+  - `book.js` (motor 3D, `rebuild`, `render`, `tick`, arraste no `#stage`, `fit`, dots, vídeos inline, páginas)
+  - `map.js` (Leaflet sob demanda, agrupamento por pixels, pinos, popups, lista)
+  - `picker.js` (escolhedor de ponto no mapa + busca Nominatim)
+  - `notes.js` (notas separadas em `album.lugares`, `migrarNotasAntigas`, `darNota`, modal lugar)
+  - `modals.js` (lightbox `#scrim-view`, editor `#scrim-photo` com progresso/cancelamento, capa)
+  - `app.js` (`setView`, `irParaFoto`, atalhos globais, conexão de `hooks` e `init()`)
+- `manifest.json` + `icon-192.png` / `icon-512.png` / `apple-touch-icon.png` (PWA instalável).
+- `supabase-setup.sql` (roda no painel do Supabase, não é servido).
+- `vercel.json` (headers de segurança e `Cache-Control: must-revalidate` para HTML, manifest, `styles/` e `js/`).
 
 ## Comandos
 
 Não existe build, lint nem suíte de testes — não invente um.
 
 ```bash
-# rodar local (qualquer servidor estático serve; evite file://, a auth do Supabase estranha)
-python -m http.server 8000      # a 8000 costuma JÁ estar ocupada por uma instância antiga
+# rodar local (obrigatório servidor HTTP — ES Modules são bloqueados em file:// por CORS)
+python -m http.server 8080      # a 8000 costuma JÁ estar ocupada por uma instância antiga
 vercel dev                      # alternativa: aplica também os headers do vercel.json
 
-# publicar (repositório é LOCAL, sem remote — o deploy é pela CLI, não por git push)
+# publicar em produção pela CLI
 vercel --prod --yes
 ```
 
-Para inspecionar o livro localmente **sem passar pela tela de login**, apague o valor
-de `SUPABASE_URL` numa cópia do arquivo: isso liga o modo local (IndexedDB), com dados
-separados dos de produção. Não commite essa alteração. Servir as duas versões em
-rotas diferentes de um servidor de teste, mantendo a cópia só em memória, evita de
-vez o risco de commitar o `SUPABASE_URL` vazio.
+Para inspecionar o livro localmente **sem passar pela tela de login**, sirva
+`/js/config.js` com `SUPABASE_URL = ''` **em memória** num servidor de teste:
+isso liga o modo local (IndexedDB), com dados separados dos de produção, sem
+risco de commitar o `SUPABASE_URL` vazio.
 
 ### Confira o deploy pelo domínio, não pela saída do CLI
 
@@ -404,14 +420,19 @@ localStorage e nunca vai para a nuvem — virar página não gera escrita remota
 
 ## Armadilhas conhecidas
 
-- **`window.album` é `undefined`, mas `window.rebuild` não.** Num script clássico as
-  duas formas de declaração de topo se comportam **diferente**: `const`/`let`
-  (`album`, `faces`, `angles`, `SOLO`, `VIEW`…) ficam no ambiente léxico global e
-  não viram propriedade de `window`; `function` (`rebuild`, `fit`, `jumpToFace`,
-  `setView`, `pauseVideos`…) vira. Ou seja: dá para chamar e até substituir as
-  funções por `window.` — útil para espiar num teste —, mas para **ler estado** só
-  com `eval` no realm certo. De fora (iframe, `page.evaluate` aninhado) use `eval`
-  para os dois casos.
+- **Tudo roda em ES Modules (`type="module"`), 100% encapsulado.** Nenhuma
+  variável ou função do app vai para `window` nem para o escopo léxico global;
+  testes de navegador interagem pela UI real / `IndexedDB` ou importam módulos
+  diretamente via `import('./js/...')`.
+- **Cache HTTP sincronizado entre arquivos:** o `vercel.json` aplica
+  `Cache-Control: public, max-age=0, must-revalidate` em `/index.html`,
+  `/manifest.json`, `/styles/(.*)` e `/js/(.*)` para evitar que um aparelho
+  misture HTML de um deploy com JS/CSS antigo em cache.
+- **Ordem de cascata em `styles/responsive.css`:** `@media (max-width:430px)`
+  vem antes de `@media (max-width:700px)` e `@media (pointer:coarse)` antes de
+  `@media (pointer:coarse) and (max-height:500px)` — não reordene sem medir os
+  6 viewports. `garantirLeaflet()` continua inserindo `leaflet.css` no início
+  do `<head>` (antes dos `<link rel="stylesheet">`).
 - **`X-Frame-Options: DENY`** no `vercel.json`: não dá para testar o site publicado
   dentro de um iframe. Use o modo dispositivo do DevTools, ou sirva local.
 - **`[hidden]{display:none !important}`** é necessário porque `display:flex`/`block`

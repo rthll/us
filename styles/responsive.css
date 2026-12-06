@@ -1,0 +1,178 @@
+/* ─────────── regras responsivas (ordem de cascata preservada) ─────────── */
+@media (max-width:420px){.row2{grid-template-columns:1fr}}
+
+@media (max-width:700px){
+  .vw-body{padding:0}
+  .vw-nav{width:38px;height:38px;font-size:20px;background:oklch(15% 0.02 35 / .52)}
+  .vw-nav.prev{left:6px}
+  .vw-nav.next{right:6px}
+}
+@media (pointer:coarse){
+  .vw-btn,.vw-nav{min-height:44px;min-width:44px}
+}
+
+/* O rótulo é a peça mais larga da barra e a mais dispensável: "erro —
+   tentando de novo" tem 135px e não quebra, o que estourava a barra em
+   31px a 320px e em 71px a 280px. Como `body` tem overflow:hidden, o
+   excesso não rolava — "limpar" e "sair" simplesmente sumiam da tela.
+   O LED sozinho já codifica o estado por cor; o texto vira `title`. */
+/* O mesmo vale para o rótulo do "+ Página": com o botão da aba dos lugares
+   a barra ganhou uma peça, e a 280px o conjunto passou a estourar — que,
+   com `body{overflow:hidden}`, é sumir da tela, não rolar. O "+" basta. */
+@media (max-width:430px){
+  #sync-txt,.btn-label{display:none}
+  .seg{font-size:12px;padding:6px 8px}
+}
+
+/* ─────────── dedo, não largura ───────────
+   Os controles do lugar e do escolhedor são pequenos de propósito no mouse:
+   são secundários e ficam ao lado de um campo. No dedo isso vira alvo de 28px,
+   e o do Leaflet vem de fábrica com 26.
+
+   `pointer:coarse` é a pergunta certa aqui — não a largura. O celular DEITADO
+   tem 844px de largura e não casaria com nenhum corte por tamanho, mas o dedo
+   continua sendo o mesmo dedo. */
+@media (pointer:coarse){
+  /* A barra de cima é a navegação principal agora que há três vistas; deixá-la
+     em 29px ao lado de alvos de 44 seria incoerente. Cresce a linha inteira,
+     não só o segmento, senão o "+" e o "···" ficariam menores que as abas. */
+  .seg,.tools .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+
+  .place-row .btn,.pick-acoes .btn,.pick-search .btn{
+    min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .pick-res-item{min-height:44px;justify-content:center}
+  /* Cinco estrelas de 44px somam 220px; a 280px sobram 226 dentro do cartão,
+     então o vão entre elas some para caberem. O desenho continua com 18px. */
+  .estrelas{gap:0}
+  .estrela{width:44px;height:44px}
+  /* O painel rola, então crescer aqui não custa altura do livro. */
+  .ord{min-height:44px;display:inline-flex;align-items:center}
+  .add-lugar .btn{min-height:44px}
+  .lugar-abrir{min-height:44px}
+  .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:20px}
+
+  /* ── alvo dentro do livro ──
+     Aqui não basta pôr 44px: tudo dentro de `.book` é reduzido pelo transform,
+     então o declarado vira `declarado × --scale` na tela. Vale a mesma
+     contra-escala do texto (invariante 2) e do `.playbtn` — o que precisa
+     chegar aos 44px é o tamanho RENDERIZADO. O mínimo do clamp é o tamanho de
+     projeto; o teto evita que numa escala minúscula o botão vire uma mancha.
+
+     O `.delpage` NÃO entra aqui, e a razão é geométrica: a 44px renderizados
+     ele precisa de ~77px do espaço da página (44 / 0.57), e a margem que ele
+     tem é de 34px. A caixa transbordava para cima da foto, onde o `.slot`
+     ganha o teste de acerto (vem depois no DOM e tem transform próprio) — o
+     botão virava 34% tocável e o ✕, centrado, caía na foto. Ficava PIOR que
+     os 22px originais, que cabem inteiros na margem. A capa cabe porque está
+     quase vazia; esta página, não. */
+  .cover .edit-cover{
+    width:clamp(30px, calc(44px / var(--scale)), 100px);
+    height:clamp(30px, calc(44px / var(--scale)), 100px);
+    font-size:clamp(13px, calc(17px / var(--scale)), 34px);
+  }
+
+  /* ── a régua de bolinhas ──
+     A bolinha continua com 7px: ela é um indicador de posição, não um botão.
+     Quem cresce é a ÁREA, e o desenho passa para o ::before, que é absoluto e
+     não entra no layout. Com `gap:0` os alvos ficam encostados, sem faixa
+     morta entre eles.
+
+     Isto engorda o rodapé, que dita a altura do palco — mas a altura nova é
+     CONSTANTE, e é a variável que a invariante 4 proíbe. O `fit()` do boot já
+     mede o rodapé certo, porque `pointer:coarse` não muda no meio do caminho. */
+  .dots{gap:0}
+  .dot,.dot.on,.dot:hover{width:26px;height:44px;background:transparent}
+  .dot{position:relative}
+  .dot::before{
+    content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:7px;height:7px;border-radius:50%;background:oklch(86% 0.02 50);transition:all .22s;
+  }
+  .dot.on::before{width:9px;height:9px;background:var(--accent)}
+}
+
+/* No celular DEITADO a altura é o recurso escasso, e é ela que a régua come:
+   bolinhas de 44px empurravam o rodapé de 19 para 54px e o livro encolhia 11%
+   (escala 0.524 -> 0.468). Aqui o alvo cede para 32px — ainda quase cinco
+   vezes o que era, e devolve a maior parte da altura. Mesma lógica do bloco de
+   tela baixa logo abaixo: tudo que não é o livro se aperta. */
+@media (pointer:coarse) and (max-height:500px){
+  .dot,.dot.on,.dot:hover{width:32px;height:32px}
+  /* A barra também: 44px na barra e 44px na régua custavam juntos 11% do
+     livro deitado, e é justamente ali que ele é menor. */
+  .seg,.tools .btn,.pick-acoes .btn,.pick-search .btn{min-height:36px}
+}
+
+/* ─────────── tela estreita ───────────
+   Este corte NÃO decide mais quantas páginas aparecem — isso é geometria,
+   e quem resolve é fit() (constante NARROW_MQ em js/config.js, idêntica a
+   esta, só para saber onde as setas estão). Aqui fica o que é mesmo questão
+   de largura: setas no rodapé, barra compacta, safe-area e campos de 16px. */
+@media (max-width:700px){
+  .topbar{
+    padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
+            8px max(12px,env(safe-area-inset-left,0px));
+    gap:8px;
+  }
+  .brand-label{display:none}          /* o título já está na capa */
+  .tools{gap:6px}
+  .btn{font-size:12.5px;padding:6px 11px}
+  .seg{font-size:12.5px;padding:6px 10px}
+  .sync{font-size:11px}
+
+  .stage{padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+  .painel h2{font-size:17.5px}
+  .lugar-item{gap:10px;padding:8px 11px 8px 8px}
+  .lugar-mini{width:46px;height:46px}
+
+  /* Fora das laterais: no modo de página única a folha ocupa a largura
+     inteira, e embaixo o polegar alcança sem cobrir a foto. */
+  .arrow{
+    position:fixed;top:auto;transform:none;
+    bottom:calc(8px + env(safe-area-inset-bottom,0px));
+    width:42px;height:42px;font-size:20px;
+  }
+  .arrow:hover{transform:none}
+  .arrow.prev{left:calc(12px + env(safe-area-inset-left,0px))}
+  .arrow.next{right:calc(12px + env(safe-area-inset-right,0px))}
+
+  .footer{
+    padding:8px calc(62px + env(safe-area-inset-right,0px))
+            calc(10px + env(safe-area-inset-bottom,0px)) calc(62px + env(safe-area-inset-left,0px));
+    gap:7px;
+  }
+  .hint{font-size:11px}
+  .dots{max-width:100%;gap:6px}
+
+  /* Abaixo de 16px o iOS dá zoom ao focar o campo e não desfaz depois. */
+  .field input,.field textarea,.gate-card input,.pick-search input{font-size:16px}
+  .modal{border-radius:14px;padding:18px}
+  .modal-actions .btn{padding:9px 16px}
+
+  .gate{padding:max(20px,calc(env(safe-area-inset-top,0px) + 12px)) 16px
+                calc(20px + env(safe-area-inset-bottom,0px))}
+  .gate-card{padding:22px 20px}
+  #gate-submit{padding:13px}
+}
+
+/* ─────────── tela baixa (celular deitado) ───────────
+   Deitado, a moldura come 30% da altura e sobra um palco de 271px: o livro
+   encolhe para 0.42 e a legenda vira 5.5px. Aqui a altura é o recurso
+   escasso, então tudo que não é o livro se aperta. Não mexe nas setas —
+   deitado a largura sobra, e nas laterais elas não custam nada. */
+@media (max-height:500px){
+  .topbar{
+    padding:calc(6px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px))
+            4px max(10px,env(safe-area-inset-left,0px));
+  }
+  .btn{font-size:12px;padding:5px 10px}
+  .footer{
+    padding:4px calc(62px + env(safe-area-inset-right,0px))
+            calc(6px + env(safe-area-inset-bottom,0px)) calc(62px + env(safe-area-inset-left,0px));
+    gap:4px;
+  }
+  .hint,.pick-dica{display:none}          /* o gesto já foi aprendido em pé */
+  .pick-map{height:clamp(120px, 36dvh, 200px)}
+  .modal{padding:14px 18px}
+  .modal h2{margin-bottom:10px}
+}
